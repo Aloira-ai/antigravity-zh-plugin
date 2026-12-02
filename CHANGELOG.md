@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.3.4] - 2026-12-02
+
+### Added
+- **适配 Antigravity Desktop 2.37.0 并补齐 2.36.0 社区词条**：
+  - 在 [lib/community-pairs.json](lib/community-pairs.json) 同步 **155 条** Antigravity 2.36.0–2.37.0 精选社区中文词条（来源 `zhangsubo/antigravity-chinese-patch`，MIT，累计 **1,800 条**），覆盖 `2.37.0` 远程自动化对话卡片（`Set up or change a remote automation in chat`、`Edit in chat`）、话题链接与回应（`Copy thread link`、`Remove your reaction`、`1 person`）、模型选择器套餐升级提示（`Antigravity Starter Quota`、`Higher limits on AI Pro / AI Ultra`、`Not available on your plan`）、Mac/Windows 快捷键说明，以及 `2.36.0` Feeds 动态流与凭据弹窗完整词条。
+  - 在 [lib/dictionary.mjs](lib/dictionary.mjs) `EXTRA_PAIRS` 新增 **3 条**词条（`Quoted message`、`Delete project`、`Create a new conversation from the complete local transcript through a selected turn.`），内置词典 `BUILTIN_PAIRS` 去重后总计 **3,483 条**。
+  - 在 `translateDynamic` 新增 **16 条**动态句式与 3 组 `countUnits` 单位（`reply`/`replies`、`comment`/`comments`、`person`/`people`），覆盖 `React with <emoji>`、`and N others`、`Retry loading sign-in for <name>`、`Add label for <name>`、环境变量/网络密钥冲突提示、`No settings match “...”`、`No messages matching “...”`、`Show in Sidebar (N/M)`、`Hide non-admin (N)`、`Show all (N hidden)`、`Reset (N cleared)`、`Marked N conversations as read`、`N+ matches`、`Network Secret / Environment Variable · <scope>` 等。
+
+### Fixed
+- **加固 2.36.0–2.37.0 防误伤保护**：在 [lib/i18n-client.js](lib/i18n-client.js) `ATTR_EXCLUDED_ITEMS` 补充 **21 个**正文与标识排除选择器（`session-message-quote-block`、`session-live-thinking-body`、`session-live-step`、`session-reaction-reactor-row`、`session-reaction-tooltip`、`feed-card-*`、`feed-details-*`、`session-ref-*`、`session-speaker-label`、`chat-mention-*`、`chat-credential-card-hosts`、`credential-plugin-pill`、`agent-remote-session-search-result`、`sidebar-agents-show-item`），并在 `isHardExcluded` 中保护 `model-selector-plan-locked-item` 的首个 `<span>`（锁定模型名称），避免误翻模型名同时保留后续升级提示汉化。
+
 ## [1.3.3] - 2026-11-28
 
 ### Added

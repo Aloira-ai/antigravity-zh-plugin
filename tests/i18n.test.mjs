@@ -284,6 +284,18 @@ test('dictionary integrity: pruned, deduplicated, and dynamic rules work', () =>
     map.get('Ask a quick question without interrupting the main conversation.'),
     '发起侧边对话，不打断主对话。'
   );
+  assert.equal(map.get('Set up or change a remote automation in chat'), '在对话中设置或修改远程自动化');
+  assert.equal(map.get('Edit in chat'), '在对话中编辑');
+  assert.equal(map.get('Quoted message'), '引用消息');
+  assert.equal(map.get('Copy thread link'), '复制对话链接');
+  assert.equal(map.get('Antigravity Starter Quota'), 'Antigravity 入门额度');
+  assert.equal(map.get('Higher limits on AI Pro'), 'AI Pro 享更高额度');
+  assert.equal(map.get('Upgrade to AI Ultra'), '升级至 AI Ultra');
+  assert.equal(map.get('Not available on your plan'), '当前套餐不可用');
+  assert.equal(map.get("You're all caught up"), '已全部处理完毕');
+  assert.equal(map.get('Steer while it works…'), '在执行时补充引导…');
+  assert.equal(map.get('Add Environment Variable'), '添加环境变量');
+  assert.equal(map.get('Delete project'), '删除项目');
 
   assert.equal(translateDynamic('Your Plan: Ultra'), '当前套餐：Ultra');
   assert.equal(translateDynamic('Resets in 2h 30m'), '2 小时 30 分钟后重置');
@@ -360,6 +372,35 @@ test('dictionary integrity: pruned, deduplicated, and dynamic rules work', () =>
   assert.equal(translateDynamic("Yes, save rule for 'npm test' globally"), "是，全局为 'npm test' 保存规则");
   assert.equal(translateDynamic('Version 2.36.0'), '版本 2.36.0');
   assert.equal(translateDynamic('3 bundles'), '3 个套装');
+  assert.equal(translateDynamic('No settings match "theme"'), '未找到与“theme”匹配的设置');
+  assert.equal(translateDynamic('No settings match “theme”'), '未找到与“theme”匹配的设置');
+  assert.equal(
+    translateDynamic('No messages matching "foo" in loaded messages.'),
+    '在已加载消息中未找到与“foo”匹配的内容。'
+  );
+  assert.equal(translateDynamic('Show in Sidebar (3/5)'), '在侧边栏中显示 (3/5)');
+  assert.equal(translateDynamic('Hide non-admin (4)'), '隐藏非管理员 (4)');
+  assert.equal(translateDynamic('Show all (7 hidden)'), '显示全部（已隐藏 7 项）');
+  assert.equal(translateDynamic('Reset (2 cleared)'), '重置（已清除 2 项）');
+  assert.equal(translateDynamic('Marked 3 conversations as read'), '已将 3 个对话标为已读');
+  assert.equal(translateDynamic('2 replies'), '2 条回复');
+  assert.equal(translateDynamic('5 Comments'), '5 条评论');
+  assert.equal(translateDynamic('0+ matches'), '0+ 条匹配');
+  assert.equal(translateDynamic('Network Secret · Global'), '网络密钥 · Global');
+  assert.equal(translateDynamic('Environment Variable · demo'), '环境变量 · demo');
+  assert.equal(translateDynamic('React with 👍'), '使用 👍 回应');
+  assert.equal(translateDynamic('and 3 others'), '以及其他 3 人');
+  assert.equal(translateDynamic('4 people'), '4 人');
+  assert.equal(translateDynamic('Retry loading sign-in for GitHub'), '重试加载 GitHub 的登录');
+  assert.equal(translateDynamic('Add label for GitHub'), '为 GitHub 添加标签');
+  assert.equal(
+    translateDynamic(
+      'Environment variable "API_KEY" is already used by GitHub in this scope. Choose a different network secret or replace the existing credential.'
+    ),
+    '环境变量“API_KEY”已被此作用域中的 GitHub 占用。请更换其他网络密钥，或替换现有凭据。'
+  );
+  assert.equal(translateDynamic('Thinking for 12s…'), '正在思考 12 秒…');
+  assert.equal(translateDynamic('Version 2.37.0'), '版本 2.37.0');
 });
 
 test('settings store validates, persists atomically, and merges custom dictionary', () => {
@@ -627,6 +668,35 @@ test('DOM localizer translates UI, respects exclusions and aria-label, toggles E
     return { id, t };
   });
 
+  const excluded237Ids = [
+    'session-message-quote-block',
+    'session-live-thinking-body',
+    'session-live-step',
+    'session-reaction-reactor-row',
+    'feed-card-body',
+    'session-ref-title'
+  ];
+  const excluded237Texts = excluded237Ids.map(id => {
+    const el = new MockElement('div');
+    el.setAttribute('data-testid', id);
+    const t = new MockText(id === 'session-ref-title' ? 'Copy' : 'Settings');
+    el.appendChild(t);
+    doc.body.appendChild(el);
+    return { id, t };
+  });
+
+  const lockedModelItem = new MockElement('div');
+  lockedModelItem.setAttribute('data-testid', 'model-selector-plan-locked-item');
+  const lockedModelNameSpan = new MockElement('span');
+  const lockedModelNameTxt = new MockText('Settings');
+  lockedModelNameSpan.appendChild(lockedModelNameTxt);
+  const lockedModelActionSpan = new MockElement('span');
+  const lockedModelActionTxt = new MockText('Upgrade for access');
+  lockedModelActionSpan.appendChild(lockedModelActionTxt);
+  lockedModelItem.appendChild(lockedModelNameSpan);
+  lockedModelItem.appendChild(lockedModelActionSpan);
+  doc.body.appendChild(lockedModelItem);
+
   doc.body.appendChild(sidebar);
   doc.body.appendChild(pdfBtn);
   doc.body.appendChild(chatReply);
@@ -717,6 +787,11 @@ test('DOM localizer translates UI, respects exclusions and aria-label, toggles E
   for (const { id, t } of excluded236Texts) {
     assert.equal(t.nodeValue, id === 'branch-pill-label' ? 'Copy' : 'Settings', `2.36 excluded node untouched: ${id}`);
   }
+  for (const { id, t } of excluded237Texts) {
+    assert.equal(t.nodeValue, id === 'session-ref-title' ? 'Copy' : 'Settings', `2.37 excluded node untouched: ${id}`);
+  }
+  assert.equal(lockedModelNameTxt.nodeValue, 'Settings');
+  assert.equal(lockedModelActionTxt.nodeValue, '升级以获取访问权限');
 
   // Floating pill mounted and toggles language + notifies host
   const pill = doc.body.childNodes.find(el => el.id === 'agy-i18n-floating-pill');
@@ -783,6 +858,8 @@ test('DOM localizer translates UI, respects exclusions and aria-label, toggles E
   assert.equal(settingsBtn.getAttribute('title'), 'Resets in 2h 30m');
   assert.equal(searchInput.getAttribute('placeholder'), 'Search projects');
   assert.equal(settingsBtn.hasAttribute('data-agy-i18n-orig-title'), false);
+  assert.equal(lockedModelNameTxt.nodeValue, 'Settings');
+  assert.equal(lockedModelActionTxt.nodeValue, 'Upgrade for access');
   assert.equal(doc.body.childNodes.some(el => el.id === 'agy-i18n-floating-pill'), false);
   assert.equal(context.__agyI18n, undefined);
 });
@@ -818,6 +895,12 @@ test('buildInjectionScript serializes self-contained translateDynamic and runs i
   const permDownloadLabel = new MockElement('span');
   const permDownloadTxt = new MockText('Yes, allow downloads from example.com for this run');
   permDownloadLabel.appendChild(permDownloadTxt);
+  const reactLabel = new MockElement('span');
+  const reactTxt = new MockText('React with 👍');
+  reactLabel.appendChild(reactTxt);
+  const noSettingsLabel = new MockElement('span');
+  const noSettingsTxt = new MockText('No settings match "foo"');
+  noSettingsLabel.appendChild(noSettingsTxt);
   doc.body.appendChild(label);
   doc.body.appendChild(comboLabel);
   doc.body.appendChild(actionLabel);
@@ -826,9 +909,11 @@ test('buildInjectionScript serializes self-contained translateDynamic and runs i
   doc.body.appendChild(modelEffortLabel);
   doc.body.appendChild(workedMetaLabel);
   doc.body.appendChild(permDownloadLabel);
+  doc.body.appendChild(reactLabel);
+  doc.body.appendChild(noSettingsLabel);
 
   const script = buildInjectionScript({
-    version: '1.3.3',
+    version: '1.3.4',
     language: 'zh-CN',
     floatingButton: false,
     pairs: BUILTIN_PAIRS,
@@ -845,7 +930,7 @@ test('buildInjectionScript serializes self-contained translateDynamic and runs i
     MutationObserver: MockMutationObserver,
     NodeFilter: { SHOW_ELEMENT: 1, SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2, FILTER_SKIP: 3 },
     __agyI18n: {
-      version: '1.3.3',
+      version: '1.3.4',
       dispose() {
         staleDisposed = true;
       }
@@ -879,6 +964,8 @@ test('buildInjectionScript serializes self-contained translateDynamic and runs i
   assert.equal(modelEffortTxt.nodeValue, '');
   assert.equal(workedMetaTxt.nodeValue, '已工作 1 分钟 20 秒 · 3 条进度');
   assert.equal(permDownloadTxt.nodeValue, '是，本次允许从 example.com 下载');
+  assert.equal(reactTxt.nodeValue, '使用 👍 回应');
+  assert.equal(noSettingsTxt.nodeValue, '未找到与“foo”匹配的设置');
   ctx.__agyI18n.dispose();
   assert.equal(splitPrefix.nodeValue, 'Thought for ');
   assert.equal(splitDur.nodeValue, '5s');
@@ -886,6 +973,8 @@ test('buildInjectionScript serializes self-contained translateDynamic and runs i
   assert.equal(modelEffortTxt.nodeValue, 'Gemini 4 Neon Extra High');
   assert.equal(workedMetaTxt.nodeValue, 'Worked for 1m 20s · 3 updates');
   assert.equal(permDownloadTxt.nodeValue, 'Yes, allow downloads from example.com for this run');
+  assert.equal(reactTxt.nodeValue, 'React with 👍');
+  assert.equal(noSettingsTxt.nodeValue, 'No settings match "foo"');
 });
 
 test('Web UI HTTP server handles auth, language toggle, validation, and dictionary reload', async () => {
@@ -909,7 +998,7 @@ test('Web UI HTTP server handles auth, language toggle, validation, and dictiona
     port: 0,
     allowEphemeral: true,
     token: 'secret-token',
-    version: '1.3.3',
+    version: '1.3.4',
     getStatus: buildSnapshot,
     onSetSettings: async patch => {
       if (patch.language && !['zh-CN', 'en'].includes(patch.language)) {
