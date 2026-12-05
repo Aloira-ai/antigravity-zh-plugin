@@ -39,9 +39,18 @@ description: Check Antigravity 界面汉化 (agy-zh) status, check for GitHub up
 3. 对比本地与远程版本：
    - 若已是最新版本，直接告知用户当前已是最新版并附上版本号；
    - 若存在新版本，向用户简要展示新版本号与更新要点。
-4. 用户请求更新或确认升级后，按当前操作系统执行对应的一行官方安装脚本原地覆盖升级（个人语言设置与 `custom-dictionary.json` 会完整保留，不会被覆盖）：
-   - **Windows (PowerShell)**：`irm https://raw.githubusercontent.com/Aloira-ai/antigravity-zh-plugin/main/install.ps1 | iex`
-   - **macOS / Linux (Bash)**：`curl -fsSL https://raw.githubusercontent.com/Aloira-ai/antigravity-zh-plugin/main/install.sh | bash`
+4. 用户请求更新或确认升级后，按当前操作系统执行对应的一行官方安装脚本原地覆盖升级（个人语言设置与 `custom-dictionary.json` 会完整保留，不会被覆盖）。若第 2 步已从 GitHub Releases API 获取到 `<tag_name>`（例如 `v1.3.6`），务必指定该标签版本安装；仅当第 2 步因 API 限流回退到 `main/plugin.json`、无法获取发布标签时，才省略 `AGY_ZH_REF` 直接使用 `main` 分支一键命令：
+   - **Windows (PowerShell，锁定 Release 标签)**：
+     ```powershell
+     $env:AGY_ZH_REF='<tag_name>'; try { irm "https://raw.githubusercontent.com/Aloira-ai/antigravity-zh-plugin/<tag_name>/install.ps1" | iex } finally { Remove-Item Env:AGY_ZH_REF -ErrorAction SilentlyContinue }
+     ```
+   - **macOS / Linux (Bash，锁定 Release 标签)**：
+     ```bash
+     curl -fsSL "https://raw.githubusercontent.com/Aloira-ai/antigravity-zh-plugin/<tag_name>/install.sh" | AGY_ZH_REF='<tag_name>' bash
+     ```
+   - **回退命令（仅无法获取 Release 标签时使用 `main`）**：
+     - Windows：`irm https://raw.githubusercontent.com/Aloira-ai/antigravity-zh-plugin/main/install.ps1 | iex`
+     - macOS / Linux：`curl -fsSL https://raw.githubusercontent.com/Aloira-ai/antigravity-zh-plugin/main/install.sh | bash`
 5. 安装完成后，给用户提供直达链接 `[Antigravity 界面汉化](customization://agy-zh)`，提醒先**停用再重新启用**一次开关（或重启 Antigravity）让 Sidecar 重载新版代码；若是从旧版 `agy-i18n` 迁移而来，同时提供 `[Agy i18n (旧版)](customization://agy-i18n)` 提醒用户顺手点卸载，避免新旧两个插件同时运行。
 
 ### 3. 添加 / 修改 / 删除自定义翻译词条

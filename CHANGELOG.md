@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.3.6] - 2026-12-05
+
+### Fixed
+- **锁定技能自动升级的 Release 标签**：[skills/agy-zh/SKILL.md](skills/agy-zh/SKILL.md) 第 2 节在通过 GitHub Releases API 获取到 `<tag_name>` 后，升级命令显式传递 `AGY_ZH_REF='<tag_name>'` 并从对应 tag 拉取安装脚本，避免误装未发版的 `main` 分支（仅在 API 限流回退时才回退 `main`）。
+- **CDP 附加退避、非 Hub 缓存与 Swarm 错误记录**：[lib/cdp-host.mjs](lib/cdp-host.mjs) 为附加失败目标增加基于 `target.id` 的指数退避（上限 60 秒），将探测为非 Antigravity Hub 的页面加入拒绝缓存避免每 3 秒反复建连，并将 Swarm 分支附加异常记录到 `lastError`。
+- **修复 Web UI 请求体 UTF-8 多字节分片解码**：[lib/web-ui.mjs](lib/web-ui.mjs) 的 `readJsonBody` 改用 `Buffer` 累计并按真实字节数校验 413 上限，结束时统一 `Buffer.concat(...).toString('utf8')`，解决中文等跨包多字节字符被切分导致的乱码问题；413 响应改用 `req.pause()` 与 `Connection: close`，确保客户端稳定收到状态码。
+- **修复卸载脚本旧版路径与文件占用提示**：[scripts/uninstall.mjs](scripts/uninstall.mjs)、[uninstall.ps1](uninstall.ps1) 与 [uninstall.sh](uninstall.sh) 移除错误的 `sidecar_data/agy-zh/i18n` 路径，在 `--purge` 且旧版 `agy-i18n` 插件目录已不存在时一并清理 `plugin_data/agy-i18n` 与 `sidecar_data/agy-i18n`，并在文件被占用时重试并给出明确提示。
+- **英文模式热路径短路与字典清理**：[lib/i18n-client.js](lib/i18n-client.js) 在 `language === 'en'` 时跳过查表与动态正则匹配直接还原/返回；[lib/dictionary.mjs](lib/dictionary.mjs) 清理 `["5H", "5H"]` 与带尾空格不可达词条 `["Updated ", "更新于 "]`（内置词典 `BUILTIN_PAIRS` 总计 **3,630 条**）。
+- **Sidecar 启动命令缓存与异常日志**：[sidecars/i18n/main.mjs](sidecars/i18n/main.mjs) 启动时缓存启动/快捷方式命令避免每次轮询探测文件系统，并输出 Web UI 启动失败及 `unhandledRejection` 日志。
+
 ## [1.3.5] - 2026-12-05
 
 ### Added

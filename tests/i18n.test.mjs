@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { request as httpRequest } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
-import { readFileSync } from 'node:fs';
 import { buildInjectionScript } from '../lib/cdp-host.mjs';
 import { BUILTIN_PAIRS, mergeDictionaryPairs, translateDynamic } from '../lib/dictionary.mjs';
 import { createDebugShortcutCommand } from '../lib/paths.mjs';
@@ -225,9 +225,19 @@ function createDomMock() {
 }
 
 test('dictionary integrity: pruned, deduplicated, and dynamic rules work', () => {
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const manifest = JSON.parse(readFileSync(new URL('../plugin.json', import.meta.url), 'utf8'));
+  assert.equal(pkg.version, manifest.version, 'package.json and plugin.json versions must match');
+
   assert.ok(BUILTIN_PAIRS.length >= 2500, `expected >= 2500 pairs, got ${BUILTIN_PAIRS.length}`);
   const map = new Map(BUILTIN_PAIRS);
   assert.equal(map.size, BUILTIN_PAIRS.length, 'BUILTIN_PAIRS must not contain duplicate keys');
+
+  for (const [k, v] of BUILTIN_PAIRS) {
+    assert.equal(k, k.trim(), `Untrimmed dictionary key: ${JSON.stringify(k)}`);
+    assert.equal(v, v.trim(), `Untrimmed dictionary value for ${k}: ${JSON.stringify(v)}`);
+    assert.notEqual(k, v, `Identity dictionary entry found: ${JSON.stringify(k)}`);
+  }
 
   for (const excluded of ['Compact layout', 'Context ring', 'Usage heatmap', 'Official prices', 'API equivalent']) {
     assert.equal(map.has(excluded), false, `Powertools-only entry should be pruned: ${excluded}`);
@@ -770,6 +780,11 @@ test('DOM localizer translates UI, respects exclusions and aria-label, toggles E
   doc.body.appendChild(kbdEl);
 
   const hostEvents = [];
+  let dynamicCalls = 0;
+  const trackedTranslateDynamic = text => {
+    dynamicCalls++;
+    return translateDynamic(text);
+  };
   const context = vm.createContext({
     document: doc,
     window: win,
@@ -786,7 +801,7 @@ test('DOM localizer translates UI, respects exclusions and aria-label, toggles E
       floatingButton: true,
       isTopFrame: true,
       pairs: mergeDictionaryPairs([['Custom Entry', '自定义项']]),
-      translateDynamic
+      translateDynamic: trackedTranslateDynamic
     }
   });
   context.globalThis = context;
@@ -875,6 +890,18 @@ test('DOM localizer translates UI, respects exclusions and aria-label, toggles E
   assert.equal(feedbackText.nodeValue, 'Send feedback as alice@example.com');
   assert.equal(settingsBtn.getAttribute('title'), 'Resets in 2h 30m');
   assert.equal(searchInput.getAttribute('placeholder'), 'Search projects');
+
+  // English mode short-circuits without invoking translateDynamic on DOM mutations
+  const callsAtEn = dynamicCalls;
+  const enMutatedLabel = new MockElement('span');
+  const enMutatedText = new MockText('Thought for 99s');
+  enMutatedLabel.appendChild(enMutatedText);
+  enMutatedLabel.setAttribute('title', 'Resets in 9h');
+  sidebar.appendChild(enMutatedLabel);
+  getObserver().trigger([{ type: 'childList', addedNodes: [enMutatedLabel] }]);
+  assert.equal(dynamicCalls, callsAtEn, 'English mode must short-circuit before translateDynamic');
+  assert.equal(enMutatedText.nodeValue, 'Thought for 99s');
+  assert.equal(enMutatedLabel.getAttribute('title'), 'Resets in 9h');
 
   // Switch back to zh-CN and test MutationObserver + updatePairs
   context.__agyI18n.apply('zh-CN', true);
@@ -1190,6 +1217,88 @@ test('Web UI HTTP server handles auth, language toggle, validation, and dictiona
     const delCustomJson = await delCustomRes.json();
     assert.equal(delCustomJson.dictionary.customCount, 0);
     assert.deepEqual(delCustomJson.dictionary.customEntries, []);
+  } finally {
+    await close();
+  }
+});
+
+test('Web UI HTTP server handles split UTF-8 chunks and enforces byte-length 413 limit', async () => {
+  const customMap = new Map();
+  const buildSnapshot = () => ({
+    settings: { language: 'zh-CN', floatingButton: false },
+    cdp: { connected: false, debugPortReached: false, hubCount: 0, swarmCount: 0 },
+    dictionary: {
+      builtinCount: BUILTIN_PAIRS.length,
+      customCount: customMap.size,
+      customEntries: [...customMap.entries()]
+    }
+  });
+
+  const close = await startWebUi({
+    port: 0,
+    allowEphemeral: true,
+    token: 'secret-token',
+    version: '1.3.6',
+    getStatus: buildSnapshot,
+    onUpsertCustomEntry: async ({ en, zh }) => {
+      customMap.set(en.trim(), zh.trim());
+      return buildSnapshot();
+    }
+  });
+
+  const sendRaw = (path, chunks, delayMs = 0) => new Promise((resolve, reject) => {
+    const req = httpRequest(
+      {
+        hostname: '127.0.0.1',
+        port: close.port,
+        path,
+        method: 'POST',
+        headers: {
+          'x-sidecar-token': 'secret-token',
+          'content-type': 'application/json'
+        }
+      },
+      res => {
+        const resChunks = [];
+        res.on('data', c => resChunks.push(c));
+        res.on('end', () => {
+          resolve({
+            status: res.statusCode,
+            body: Buffer.concat(resChunks).toString('utf8')
+          });
+        });
+      }
+    );
+    req.on('error', reject);
+    (async () => {
+      for (let i = 0; i < chunks.length; i++) {
+        req.write(chunks[i]);
+        if (delayMs > 0 && i < chunks.length - 1) {
+          await new Promise(r => setTimeout(r, delayMs));
+        }
+      }
+      req.end();
+    })().catch(reject);
+  });
+
+  try {
+    const payload = Buffer.from(JSON.stringify({ en: 'Split', zh: '中文切分测试' }), 'utf8');
+    // Split right in the middle of the first 3-byte UTF-8 sequence for '中' (0xe4 0xb8 0xad)
+    const splitAt = payload.indexOf(0xe4) + 2;
+    assert.ok(splitAt > 2, 'should locate multi-byte UTF-8 character');
+    const splitRes = await sendRaw('/api/custom-dictionary', [
+      payload.subarray(0, splitAt),
+      payload.subarray(splitAt)
+    ], 15);
+    assert.equal(splitRes.status, 200);
+    const splitJson = JSON.parse(splitRes.body);
+    assert.deepEqual(splitJson.dictionary.customEntries, [['Split', '中文切分测试']]);
+
+    // Byte length > 4096 even though JS string length < 4096 (1500 Chinese chars ~= 4500 bytes)
+    const oversizedBuf = Buffer.from(JSON.stringify({ en: 'Big', zh: '中'.repeat(1500) }), 'utf8');
+    assert.ok(oversizedBuf.length > 4096);
+    const largeRes = await sendRaw('/api/custom-dictionary', [oversizedBuf]);
+    assert.equal(largeRes.status, 413);
   } finally {
     await close();
   }

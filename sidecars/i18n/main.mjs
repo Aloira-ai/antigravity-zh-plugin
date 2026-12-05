@@ -14,8 +14,14 @@ const isMain = Boolean(argPath) && (process.platform === 'win32'
   : entryPath === argPath);
 
 if (isMain) {
+  process.on('unhandledRejection', err => {
+    console.error('[agy-zh] Unhandled rejection:', err);
+  });
+
   const version = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
   const settings = createSettingsStore();
+  const cachedLaunchCommand = manualLaunchCommand();
+  const cachedShortcutCommand = createDebugShortcutCommand();
 
   let customPairs = settings.loadCustomDictionary();
   let mergedPairs = mergeDictionaryPairs(customPairs);
@@ -38,8 +44,8 @@ if (isMain) {
       customPath: settings.customDictionaryPath,
       customEntries: customPairs.slice(0, 200)
     },
-    launchCommand: manualLaunchCommand(),
-    shortcutCommand: createDebugShortcutCommand()
+    launchCommand: cachedLaunchCommand,
+    shortcutCommand: cachedShortcutCommand
   });
 
   const closeWebUi = await startWebUi({
@@ -68,7 +74,10 @@ if (isMain) {
       await cdpHost.reloadDictionary();
       return getSnapshot();
     }
-  }).catch(() => async () => {});
+  }).catch(err => {
+    console.error('[agy-zh] Web UI failed to start:', err?.message || err);
+    return async () => {};
+  });
 
   const shutdown = async () => {
     await cdpHost.stop();

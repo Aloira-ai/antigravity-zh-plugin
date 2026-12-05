@@ -242,6 +242,140 @@ test('install and uninstall manage plugin files safely without touching config.j
   }
 });
 
+test('CDP host applies exponential backoff on attach failures, caches non-hub rejections, and records swarm errors', async () => {
+  const tempDir = mkdtempSync(join(tmpdir(), 'agy-zh-backoff-'));
+  try {
+    const portFile = join(tempDir, 'DevToolsActivePort');
+    writeFileSync(portFile, '45678\n/devtools/browser/test\n', 'utf8');
+
+    const settings = createSettingsStore(join(tempDir, 'data'));
+    const hubFailTarget = {
+      id: 'hub-fail',
+      type: 'page',
+      url: 'https://127.0.0.1:9443/c/fail',
+      title: 'Antigravity',
+      webSocketDebuggerUrl: 'ws://127.0.0.1:45678/devtools/page/hub-fail'
+    };
+    const nonHubTarget = {
+      id: 'non-hub',
+      type: 'page',
+      url: 'https://127.0.0.1:9443/c/other-app',
+      title: 'Antigravity',
+      webSocketDebuggerUrl: 'ws://127.0.0.1:45678/devtools/page/non-hub'
+    };
+    const swarmFailTarget = {
+      id: 'swarm-fail',
+      type: 'iframe',
+      url: 'plugin://swarm--swarm_board-fail/index.html',
+      webSocketDebuggerUrl: 'ws://127.0.0.1:45678/devtools/page/swarm-fail'
+    };
+
+    let fakeNow = 10_000;
+    let currentTargets = [hubFailTarget, nonHubTarget];
+    const connectCounts = new Map();
+
+    const host = startCdpHost({
+      version: '1.3.6',
+      settings,
+      getPairs: () => BUILTIN_PAIRS.slice(0, 5),
+      portFile,
+      pollIntervalMs: 0,
+      now: () => fakeNow,
+      connect: async url => {
+        connectCounts.set(url, (connectCounts.get(url) || 0) + 1);
+        if (url === hubFailTarget.webSocketDebuggerUrl) {
+          throw new Error('ECONNREFUSED');
+        }
+        if (url === swarmFailTarget.webSocketDebuggerUrl) {
+          throw new Error('Swarm attach boom');
+        }
+        return createMockCdpClient('non-hub', { isHub: false });
+      },
+      fetcher: async () => ({
+        ok: true,
+        status: 200,
+        json: async () => currentTargets
+      })
+    });
+
+    await host.ready;
+    assert.equal(connectCounts.get(hubFailTarget.webSocketDebuggerUrl), 1);
+    assert.equal(connectCounts.get(nonHubTarget.webSocketDebuggerUrl), 1);
+    assert.equal(host.status().lastError, 'ECONNREFUSED');
+
+    // Immediate re-poll must skip both the failing hub (backoff) and rejected non-hub target
+    await host.checkNow();
+    assert.equal(connectCounts.get(hubFailTarget.webSocketDebuggerUrl), 1);
+    assert.equal(connectCounts.get(nonHubTarget.webSocketDebuggerUrl), 1);
+
+    // Just before 6s backoff expires: still skipped
+    fakeNow += 5999;
+    await host.checkNow();
+    assert.equal(connectCounts.get(hubFailTarget.webSocketDebuggerUrl), 1);
+
+    // At 6s: retries once and enters 12s backoff
+    fakeNow += 1;
+    await host.checkNow();
+    assert.equal(connectCounts.get(hubFailTarget.webSocketDebuggerUrl), 2);
+    assert.equal(connectCounts.get(nonHubTarget.webSocketDebuggerUrl), 1);
+
+    fakeNow += 11_999;
+    await host.checkNow();
+    assert.equal(connectCounts.get(hubFailTarget.webSocketDebuggerUrl), 2);
+
+    fakeNow += 1;
+    await host.checkNow();
+    assert.equal(connectCounts.get(hubFailTarget.webSocketDebuggerUrl), 3);
+
+    // Non-hub target is re-probed only if its URL changes
+    nonHubTarget.url = 'https://127.0.0.1:9443/c/other-app-v2';
+    await host.checkNow();
+    assert.equal(connectCounts.get(nonHubTarget.webSocketDebuggerUrl), 2);
+
+    // Swarm attach failure is recorded in lastError and backed off
+    currentTargets = [swarmFailTarget];
+    await host.checkNow();
+    assert.equal(connectCounts.get(swarmFailTarget.webSocketDebuggerUrl), 1);
+    assert.equal(host.status().lastError, 'Swarm attach boom');
+
+    await host.checkNow();
+    assert.equal(connectCounts.get(swarmFailTarget.webSocketDebuggerUrl), 1);
+
+    await host.stop();
+  } finally {
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+test('uninstall purge only cleans legacy agy-i18n data when legacy plugin is absent', async () => {
+  const tempHome = mkdtempSync(join(tmpdir(), 'agy-zh-purge-legacy-'));
+  try {
+    await installI18nPlugin({ home: tempHome });
+    const legacyPluginDir = join(tempHome, '.gemini', 'config', 'plugins', 'agy-i18n');
+    const legacyDataDir = join(tempHome, '.gemini', 'antigravity', 'plugin_data', 'agy-i18n');
+    const legacySidecarDir = join(tempHome, '.gemini', 'antigravity', 'sidecar_data', 'agy-i18n');
+    mkdirSync(legacyPluginDir, { recursive: true });
+    mkdirSync(legacyDataDir, { recursive: true });
+    mkdirSync(legacySidecarDir, { recursive: true });
+    writeFileSync(join(legacyPluginDir, 'plugin.json'), '{"name":"agy-i18n","version":"1.2.0"}\n', 'utf8');
+    writeFileSync(join(legacyDataDir, 'settings.json'), '{"language":"en"}\n', 'utf8');
+    writeFileSync(join(legacySidecarDir, 'state.json'), '{}\n', 'utf8');
+
+    const resWithLegacy = uninstallI18nPlugin({ home: tempHome, purge: true });
+    assert.equal(resWithLegacy.removedPlugin, true);
+    assert.equal(existsSync(legacyDataDir), true, 'legacy plugin_data must remain while legacy plugin is still installed');
+    assert.equal(existsSync(legacySidecarDir), true, 'legacy sidecar_data must remain while legacy plugin is still installed');
+
+    rmSync(legacyPluginDir, { recursive: true, force: true });
+    const resWithoutLegacy = uninstallI18nPlugin({ home: tempHome, purge: true });
+    assert.equal(resWithoutLegacy.purgedData, true);
+    assert.equal(existsSync(legacyDataDir), false, 'legacy plugin_data should be purged once legacy plugin is gone');
+    assert.equal(existsSync(legacySidecarDir), false, 'legacy sidecar_data should be purged once legacy plugin is gone');
+  } finally {
+    rmSync(tempHome, { recursive: true, force: true });
+  }
+});
+
 test('install falls back to in-place sync on EPERM directory lock and prunes stale files', async () => {
   const tempHome = mkdtempSync(join(tmpdir(), 'agy-zh-eperm-'));
   try {

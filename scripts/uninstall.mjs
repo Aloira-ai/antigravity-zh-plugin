@@ -4,6 +4,19 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assertNoSymlinks, assertOwnedPath } from './install.mjs';
 
+const LOCK_ERROR_CODES = new Set(['EPERM', 'EACCES', 'EBUSY', 'ENOTEMPTY']);
+
+function removeDirSafe(targetDir) {
+  try {
+    rmSync(targetDir, { recursive: true, force: true, maxRetries: 15, retryDelay: 100 });
+  } catch (error) {
+    if (LOCK_ERROR_CODES.has(error?.code)) {
+      throw new Error(`无法删除 ${targetDir}（文件可能正被占用，请先在 Antigravity 中停用插件或完全退出客户端后重试）`);
+    }
+    throw error;
+  }
+}
+
 /**
  * Uninstall agy-zh cleanly without touching config.json, shortcuts, or chat history.
  */
@@ -15,7 +28,9 @@ export function uninstallI18nPlugin({
   const destination = join(geminiRoot, 'config', 'plugins', 'agy-zh');
   const dataDir = join(geminiRoot, 'antigravity', 'plugin_data', 'agy-zh');
   const sidecarDir = join(geminiRoot, 'antigravity', 'sidecar_data', 'agy-zh');
-  const legacySidecarDir = join(geminiRoot, 'antigravity', 'sidecar_data', 'agy-zh', 'i18n');
+  const legacyPluginDir = join(geminiRoot, 'config', 'plugins', 'agy-i18n');
+  const legacyDataDir = join(geminiRoot, 'antigravity', 'plugin_data', 'agy-i18n');
+  const legacySidecarDir = join(geminiRoot, 'antigravity', 'sidecar_data', 'agy-i18n');
 
   let removedPlugin = false;
   let purgedData = false;
@@ -31,16 +46,20 @@ export function uninstallI18nPlugin({
     if (manifest?.name !== 'agy-zh') {
       throw new Error('目标目录不属于 agy-zh，已取消删除');
     }
-    rmSync(destination, { recursive: true, force: true, maxRetries: 6, retryDelay: 100 });
+    removeDirSafe(destination);
     removedPlugin = true;
   }
 
   if (purge) {
-    for (const dir of [dataDir, legacySidecarDir, sidecarDir]) {
+    const purgeTargets = [dataDir, sidecarDir];
+    if (!existsSync(legacyPluginDir)) {
+      purgeTargets.push(legacyDataDir, legacySidecarDir);
+    }
+    for (const dir of purgeTargets) {
       if (existsSync(dir)) {
         assertOwnedPath(geminiRoot, dir);
         assertNoSymlinks(dir);
-        rmSync(dir, { recursive: true, force: true, maxRetries: 6, retryDelay: 100 });
+        removeDirSafe(dir);
         purgedData = true;
       }
     }
