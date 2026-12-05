@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
 import { buildInjectionScript } from '../lib/cdp-host.mjs';
-import { BUILTIN_PAIRS, mergeDictionaryPairs, translateDynamic } from '../lib/dictionary.mjs';
+import { BUILTIN_PAIRS, createDynamicTranslator, mergeDictionaryPairs, translateDynamic } from '../lib/dictionary.mjs';
 import { createDebugShortcutCommand } from '../lib/paths.mjs';
 import { createSettingsStore, DEFAULT_SETTINGS } from '../lib/settings.mjs';
 import { startWebUi } from '../lib/web-ui.mjs';
@@ -1299,6 +1299,196 @@ test('Web UI HTTP server handles split UTF-8 chunks and enforces byte-length 413
     assert.ok(oversizedBuf.length > 4096);
     const largeRes = await sendRaw('/api/custom-dictionary', [oversizedBuf]);
     assert.equal(largeRes.status, 413);
+  } finally {
+    await close();
+  }
+});
+
+test('createDynamicTranslator builds independent self-contained translators', () => {
+  const fn = createDynamicTranslator();
+  assert.equal(fn('· 4 steps'), '· 4 步');
+  assert.equal(fn('+12 more'), '还有 12 项');
+  assert.equal(fn('Version 2.38.0'), '版本 2.38.0');
+  assert.equal(fn('Running server.mjs'), '正在运行 server.mjs');
+  assert.equal(fn('Explored 2 files, 1 search'), '已探索 2 个文件、1 次搜索');
+  assert.equal(fn('Claude Opus 4.5 High'), 'Claude Opus 4.5 高');
+  assert.equal(fn('Unmatched arbitrary text'), null);
+});
+
+test('DOM localizer supports two-tier updateCustomPairs and localStorage state/revision sync on reload', () => {
+  const sharedStorage = new Map();
+  const makeEnv = (bootCfg) => {
+    const { doc, win, MockText, MockElement, MockMutationObserver } = createDomMock();
+    const label = new MockElement('span');
+    const txt = new MockText('Settings');
+    label.appendChild(txt);
+    doc.body.appendChild(label);
+
+    const ctx = vm.createContext({
+      document: doc,
+      window: win,
+      MutationObserver: MockMutationObserver,
+      NodeFilter: { SHOW_ELEMENT: 1, SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2, FILTER_SKIP: 3 },
+      localStorage: {
+        getItem: k => sharedStorage.get(k) ?? null,
+        setItem: (k, v) => sharedStorage.set(k, String(v))
+      },
+      __agyI18nConfig: bootCfg
+    });
+    ctx.globalThis = ctx;
+    vm.runInContext(CLIENT_SOURCE, ctx);
+    return { ctx, txt };
+  };
+
+  // Boot 1: language=zh-CN, stateUpdatedAt=1000, customRev=1
+  const boot1 = makeEnv({
+    version: '1.4.0',
+    language: 'zh-CN',
+    floatingButton: false,
+    isTopFrame: true,
+    stateUpdatedAt: 1000,
+    customRev: 1,
+    pairs: [['Settings', '设置']],
+    customPairs: [],
+    translateDynamic
+  });
+  assert.equal(boot1.txt.nodeValue, '设置');
+
+  boot1.ctx.__agyI18n.apply('en', true);
+  assert.equal(boot1.txt.nodeValue, 'Settings');
+  boot1.ctx.__agyI18n.updateCustomPairs([['Settings', '自定义设置']], 2);
+  assert.equal(boot1.ctx.__agyI18n.customRev, 2);
+  boot1.ctx.__agyI18n.dispose();
+
+  // Simulated reload with stale boot script config: localStorage newer state & rev=2 win
+  const boot2 = makeEnv({
+    version: '1.4.0',
+    language: 'zh-CN',
+    floatingButton: false,
+    isTopFrame: true,
+    stateUpdatedAt: 1000,
+    customRev: 1,
+    pairs: [['Settings', '设置']],
+    customPairs: [],
+    translateDynamic
+  });
+  assert.equal(boot2.ctx.__agyI18n.language, 'en');
+  assert.equal(boot2.ctx.__agyI18n.floatingButton, true);
+  assert.equal(boot2.ctx.__agyI18n.customRev, 2);
+  assert.equal(boot2.txt.nodeValue, 'Settings');
+  boot2.ctx.__agyI18n.apply('zh-CN', true);
+  assert.equal(boot2.txt.nodeValue, '自定义设置');
+  boot2.ctx.__agyI18n.dispose();
+
+  // Simulated Sidecar restart with a much newer boot stateUpdatedAt: boot config wins over stale localStorage
+  const boot3 = makeEnv({
+    version: '1.4.0',
+    language: 'zh-CN',
+    floatingButton: false,
+    isTopFrame: true,
+    stateUpdatedAt: Date.now() + 60_000,
+    customRev: 5,
+    pairs: [['Settings', '设置']],
+    customPairs: [['Settings', '新覆盖设置']],
+    translateDynamic
+  });
+  assert.equal(boot3.ctx.__agyI18n.language, 'zh-CN');
+  assert.equal(boot3.ctx.__agyI18n.floatingButton, false);
+  assert.equal(boot3.ctx.__agyI18n.customRev, 5);
+  assert.equal(boot3.txt.nodeValue, '新覆盖设置');
+  boot3.ctx.__agyI18n.dispose();
+});
+
+test('watchCustomDictionary fires debounced callback on external file change', async () => {
+  const tempDir = mkdtempSync(join(tmpdir(), 'agy-zh-watch-'));
+  let stopWatch = () => {};
+  try {
+    const store = createSettingsStore(tempDir);
+    let hits = 0;
+    const fired = new Promise(resolve => {
+      stopWatch = store.watchCustomDictionary(() => {
+        hits++;
+        resolve();
+      }, { debounceMs: 40 });
+    });
+
+    writeFileSync(store.customDictionaryPath, JSON.stringify({ WatchKey: '监听测试' }), 'utf8');
+    await Promise.race([
+      fired,
+      new Promise((_, reject) => setTimeout(() => reject(new Error('watchCustomDictionary timed out')), 3000))
+    ]);
+    assert.ok(hits >= 1);
+    assert.deepEqual(store.loadCustomDictionary(), [['WatchKey', '监听测试']]);
+  } finally {
+    stopWatch();
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+test('Web UI HTTP server streams live state via SSE /api/events and closes cleanly', async () => {
+  let lang = 'zh-CN';
+  const buildSnapshot = () => ({
+    settings: { language: lang, floatingButton: false },
+    cdp: { connected: true, debugPortReached: true, hubCount: 1, swarmCount: 0 },
+    dictionary: { builtinCount: BUILTIN_PAIRS.length, customCount: 0, customEntries: [] }
+  });
+
+  const close = await startWebUi({
+    port: 0,
+    allowEphemeral: true,
+    token: 'secret-token',
+    version: '1.4.0',
+    getStatus: buildSnapshot
+  });
+
+  try {
+    const unauth = await fetch(`http://127.0.0.1:${close.port}/api/events`);
+    assert.equal(unauth.status, 401);
+
+    const received = [];
+    await new Promise((resolve, reject) => {
+      const req = httpRequest(
+        {
+          hostname: '127.0.0.1',
+          port: close.port,
+          path: '/api/events',
+          method: 'GET',
+          headers: { 'x-sidecar-token': 'secret-token' }
+        },
+        res => {
+          assert.equal(res.statusCode, 200);
+          assert.ok(String(res.headers['content-type']).includes('text/event-stream'));
+          let buf = '';
+          res.on('data', chunk => {
+            buf += chunk.toString('utf8');
+            const frames = buf.split('\n\n');
+            buf = frames.pop() || '';
+            for (const frame of frames) {
+              const dataLine = frame.split('\n').find(line => line.startsWith('data: '));
+              if (dataLine) {
+                received.push(JSON.parse(dataLine.slice(6)));
+              }
+            }
+            if (received.length === 1) {
+              lang = 'en';
+              close.notify();
+            } else if (received.length >= 2) {
+              req.destroy();
+              resolve();
+            }
+          });
+        }
+      );
+      req.on('error', err => {
+        if (received.length >= 2) resolve();
+        else reject(err);
+      });
+      req.end();
+      setTimeout(() => reject(new Error('SSE timed out')), 3000).unref?.();
+    });
+
+    assert.equal(received[0].settings.language, 'zh-CN');
+    assert.equal(received[1].settings.language, 'en');
   } finally {
     await close();
   }

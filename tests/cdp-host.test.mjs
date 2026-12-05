@@ -474,3 +474,77 @@ test('install migrates legacy agy-i18n data without overwriting existing agy-zh 
     rmSync(tempHome, { recursive: true, force: true });
   }
 });
+
+test('CDP host pushes lightweight settings and custom-dictionary deltas without re-registering boot script', async () => {
+  const tempDir = mkdtempSync(join(tmpdir(), 'agy-zh-delta-'));
+  try {
+    const portFile = join(tempDir, 'DevToolsActivePort');
+    writeFileSync(portFile, '45678\n/devtools/browser/test\n', 'utf8');
+
+    const settings = createSettingsStore(join(tempDir, 'data'));
+    let customPairs = [['InitialKey', '初始值']];
+
+    const hubTarget = {
+      id: 'hub-delta',
+      type: 'page',
+      url: 'https://127.0.0.1:9443/c/conv-delta',
+      title: 'Antigravity',
+      webSocketDebuggerUrl: 'ws://127.0.0.1:45678/devtools/page/hub-delta'
+    };
+    const swarmTarget = {
+      id: 'swarm-delta',
+      type: 'iframe',
+      url: 'plugin://swarm--swarm_board-delta/index.html',
+      webSocketDebuggerUrl: 'ws://127.0.0.1:45678/devtools/page/swarm-delta'
+    };
+
+    const hubClient = createMockCdpClient('hub-delta', { frameId: 'frame-delta', isHub: true });
+    const swarmClient = createMockCdpClient('swarm-delta');
+    const clientsByUrl = new Map([
+      [hubTarget.webSocketDebuggerUrl, hubClient],
+      [swarmTarget.webSocketDebuggerUrl, swarmClient]
+    ]);
+
+    const host = startCdpHost({
+      version: '1.4.0',
+      settings,
+      getPairs: () => BUILTIN_PAIRS.slice(0, 10),
+      getCustomPairs: () => customPairs,
+      portFile,
+      pollIntervalMs: 0,
+      connect: async url => clientsByUrl.get(url),
+      fetcher: async () => ({
+        ok: true,
+        status: 200,
+        json: async () => [hubTarget, swarmTarget]
+      })
+    });
+
+    await host.ready;
+    const countBootCalls = c => c.calls.filter(x => x.method === 'Page.addScriptToEvaluateOnNewDocument').length;
+    assert.equal(countBootCalls(hubClient), 1);
+    assert.equal(countBootCalls(swarmClient), 1);
+
+    await host.applySettings({ language: 'en', floatingButton: true });
+    assert.equal(countBootCalls(hubClient), 1, 'applySettings must not re-register hub boot script');
+    assert.equal(countBootCalls(swarmClient), 1, 'applySettings must not re-register swarm boot script');
+    assert.ok(hubClient.calls.some(c => c.method === 'Runtime.evaluate' && String(c.params.expression).includes('apply("en", true)')));
+    assert.ok(swarmClient.calls.some(c => c.method === 'Runtime.evaluate' && String(c.params.expression).includes('apply("en", false)')));
+
+    customPairs = [['CustomDelta', '差量词条']];
+    await host.reloadDictionary();
+    assert.equal(countBootCalls(hubClient), 1, 'reloadDictionary must not re-register hub boot script');
+    assert.equal(countBootCalls(swarmClient), 1, 'reloadDictionary must not re-register swarm boot script');
+
+    const hubCustomCalls = hubClient.calls.filter(c => c.method === 'Runtime.evaluate' && String(c.params.expression).startsWith('globalThis.__agyI18n?.updateCustomPairs('));
+    const swarmCustomCalls = swarmClient.calls.filter(c => c.method === 'Runtime.evaluate' && String(c.params.expression).startsWith('globalThis.__agyI18n?.updateCustomPairs('));
+    assert.equal(hubCustomCalls.length, 1);
+    assert.equal(swarmCustomCalls.length, 1);
+    assert.equal(String(hubCustomCalls[0].params.expression).includes('Conversations'), false, 'delta push must not contain built-in pairs');
+    assert.equal(hubClient.calls.some(c => c.method === 'Runtime.evaluate' && String(c.params.expression).startsWith('globalThis.__agyI18n?.updatePairs(')), false);
+
+    await host.stop();
+  } finally {
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});

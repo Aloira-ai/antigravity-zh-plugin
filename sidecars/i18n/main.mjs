@@ -25,13 +25,17 @@ if (isMain) {
 
   let customPairs = settings.loadCustomDictionary();
   let mergedPairs = mergeDictionaryPairs(customPairs);
-
-  const getPairs = () => mergedPairs;
+  let lastCustomSignature = JSON.stringify(customPairs);
+  let webUi = null;
 
   const cdpHost = startCdpHost({
     version,
     settings,
-    getPairs
+    getPairs: () => BUILTIN_PAIRS,
+    getCustomPairs: () => customPairs,
+    onStateChange: () => {
+      webUi?.notify?.();
+    }
   });
 
   const getSnapshot = () => ({
@@ -48,6 +52,17 @@ if (isMain) {
     shortcutCommand: cachedShortcutCommand
   });
 
+  const stopWatch = settings.watchCustomDictionary(async () => {
+    const nextCustom = settings.loadCustomDictionary();
+    const sig = JSON.stringify(nextCustom);
+    if (sig === lastCustomSignature) return;
+    customPairs = nextCustom;
+    mergedPairs = mergeDictionaryPairs(customPairs);
+    lastCustomSignature = sig;
+    await cdpHost.reloadDictionary();
+    webUi?.notify?.();
+  });
+
   const closeWebUi = await startWebUi({
     version,
     getStatus: getSnapshot,
@@ -59,27 +74,34 @@ if (isMain) {
     onReloadDictionary: async () => {
       customPairs = settings.loadCustomDictionary();
       mergedPairs = mergeDictionaryPairs(customPairs);
+      lastCustomSignature = JSON.stringify(customPairs);
       await cdpHost.reloadDictionary();
       return getSnapshot();
     },
     onUpsertCustomEntry: async ({ en, zh }) => {
       customPairs = settings.setCustomEntry(en, zh);
       mergedPairs = mergeDictionaryPairs(customPairs);
+      lastCustomSignature = JSON.stringify(customPairs);
       await cdpHost.reloadDictionary();
       return getSnapshot();
     },
     onDeleteCustomEntry: async ({ en }) => {
       customPairs = settings.removeCustomEntry(en);
       mergedPairs = mergeDictionaryPairs(customPairs);
+      lastCustomSignature = JSON.stringify(customPairs);
       await cdpHost.reloadDictionary();
       return getSnapshot();
     }
   }).catch(err => {
     console.error('[agy-zh] Web UI failed to start:', err?.message || err);
-    return async () => {};
+    const fallback = async () => {};
+    fallback.notify = () => {};
+    return fallback;
   });
+  webUi = closeWebUi;
 
   const shutdown = async () => {
+    stopWatch();
     await cdpHost.stop();
     await closeWebUi();
     process.exit(0);

@@ -100,7 +100,7 @@ cd antigravity-zh-plugin
 插件已内置 **3,600+ 条**常见界面词条。如需补充或覆盖内置译文，可任选以下三种方式：
 - **面板内可视化增删（推荐）**：直接在右侧 **界面汉化** 面板的「翻译词典」卡片输入英文原文与中文译文并点 **添加**（点击已有词条可快速回填修改，或一键删除），保存后立即热生效，无需重启。
 - **对话配置（内置 `/agy-zh` 技能）**：在插件详情页点击推荐提示词，或直接对 Antigravity 说“检查汉化状态 / 往自定义词典把 XXX 翻译成 YYY”。
-- **手动编辑 JSON 文件**：文件位于 `~/.gemini/antigravity/plugin_data/agy-zh/custom-dictionary.json`（Windows 为 `%USERPROFILE%\.gemini\antigravity\plugin_data\agy-zh\custom-dictionary.json`），保存后在面板点 **重新加载词典** 即可。
+- **手动编辑 JSON 文件**：文件位于 `~/.gemini/antigravity/plugin_data/agy-zh/custom-dictionary.json`（Windows 为 `%USERPROFILE%\.gemini\antigravity\plugin_data\agy-zh\custom-dictionary.json`），保存后会自动监听重载生效（也可随时在面板点 **重新加载词典** 手动刷新）。
 
 ## 常见问题与已知边界
 

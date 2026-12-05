@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.4.0] - 2026-12-05
+
+### Added
+- **双层词典差量推送与轻量状态 `localStorage` 同步**：
+  - [lib/i18n-client.js](lib/i18n-client.js) 将词典拆分为内置层与自定义覆盖层，新增 `updateCustomPairs(pairs, rev)`，并将语言偏好、悬浮胶囊开关与自定义词典修订号持久化到 `localStorage`（带 `stateUpdatedAt` / `customRev` 冲突比较）。
+  - [lib/cdp-host.mjs](lib/cdp-host.mjs) 的 `applySettings` 与 `reloadDictionary` 改用轻量 `Runtime.evaluate` 差量指令，不再在每次切语言或增删词条时重复编译并重注册 284 KB 启动脚本。
+- **自定义词典文件自动监听热重载**：[lib/settings.mjs](lib/settings.mjs) 新增 `watchCustomDictionary`，[sidecars/i18n/main.mjs](sidecars/i18n/main.mjs) 自动监听 `custom-dictionary.json` 外部变更并防抖差量推送到各窗口。
+- **Aux Pane Web UI SSE 实时状态推送**：[lib/web-ui.mjs](lib/web-ui.mjs) 新增 `GET /api/events`（`EventSource`）实时接收 Sidecar 状态变化，轮询自动降级为 15 秒兜底。
+
+### Changed
+- **客户端热路径性能优化**：
+  - [lib/dictionary.mjs](lib/dictionary.mjs) 新增自包含工厂 `createDynamicTranslator()`（保留 `translateDynamic` 导出），将正则与映射表提升至闭包内单次初始化，并按首字符/数字分桶路由。
+  - [lib/i18n-client.js](lib/i18n-client.js) 为 `isHardExcluded` 增加 `WeakMap` 父元素判定缓存，并在 `MutationObserver` 与扫描末尾调用 `observer.takeRecords()` 抑制自身 DOM 写入引起的二次触发。
+
 ## [1.3.6] - 2026-12-05
 
 ### Fixed

@@ -26,7 +26,7 @@
 
 ## 2. 当前进度与本机环境
 
-- **插件版本**：`1.3.6`（`plugin.json` `name: "agy-zh"`、`displayName: "Antigravity 界面汉化"` / `package.json`）
+- **插件版本**：`1.4.0`（`plugin.json` `name: "agy-zh"`、`displayName: "Antigravity 界面汉化"` / `package.json`）
 - **源码工作区**：本地开发目录（GitHub 仓库为 `Aloira-ai/antigravity-zh-plugin`）
 - **已安装插件目录**：`~/.gemini/config/plugins/agy-zh`（Windows 为 `%USERPROFILE%\.gemini\config\plugins\agy-zh`）
 - **用户设置与自定义词典目录**：`~/.gemini/antigravity/plugin_data/agy-zh/`（Windows 为 `%USERPROFILE%\.gemini\antigravity\plugin_data\agy-zh\`；安装脚本会自动从旧版 `agy-i18n` 非破坏式迁移）
@@ -41,7 +41,7 @@
 - **当前词典与测试状态**：
   - `BUILTIN_PAIRS` 共 **3,630 条**（958 条裁剪后的 `agy-powertools` MIT 词条 + 872 条 Antigravity 2.0–2.38 原生补充词条 + 1,800 条精选 `zhangsubo/antigravity-chinese-patch` MIT 词条，已去重）；
   - 动态句式 `translateDynamic` 覆盖套餐/积分/额度重置/欢迎问候/工具与文件数/相对时间（`... ago`）/思考与工作耗时（`Thought for ...`、`Worked for ...`、`Working for ...`、`Running for ...`）/执行步骤树汇总与单节点动作文件（`Explored 2 files, 1 search`、`Analyzed ...` 等）/权限与 SSH/计数单位/版本号等；
-  - 单元测试 `tests/i18n.test.mjs` + `tests/cdp-host.test.mjs` 共 **14/14 全部通过**。
+  - 单元测试 `tests/i18n.test.mjs` + `tests/cdp-host.test.mjs` 共 **19/19 全部通过**。
 
 ---
 
@@ -70,12 +70,12 @@ antigravity-zh-plugin/
 │   └── main.mjs               # Sidecar 入口：串联 settings、dictionary、cdp-host、web-ui
 ├── lib/
 │   ├── paths.mjs              # 跨平台路径解析、DevToolsActivePort 查找、只读启动与快捷方式命令生成
-│   ├── settings.mjs           # 原子写入 settings.json 与增删改/解析 custom-dictionary.json
+│   ├── settings.mjs           # 原子写入 settings.json 与增删改/解析/监听 custom-dictionary.json
 │   ├── community-pairs.json   # 精选社区 Antigravity Desktop 补充词条（1800条，MIT）
-│   ├── dictionary.mjs         # BASE_PAIRS + EXTRA_PAIRS + community-pairs.json -> BUILTIN_PAIRS (3630条)、translateDynamic、mergeDictionaryPairs
-│   ├── i18n-client.js         # 注入浏览器的纯 DOM 汉化脚本（多文本节点合并、子树剪枝、精细边界排除、data-tooltip 与可选悬浮胶囊）
-│   ├── cdp-host.mjs           # 轮询 DevToolsActivePort、注入 Hub 主窗口与 Swarm iframe、__agyI18nHost 绑定
-│   └── web-ui.mjs             # 127.0.0.1 Sidecar Aux Pane HTTP 服务（加载 /preload.js、token 鉴权、中/英按钮与可视化词典编辑）
+│   ├── dictionary.mjs         # BASE_PAIRS + EXTRA_PAIRS + community-pairs.json -> BUILTIN_PAIRS (3630条)、createDynamicTranslator、mergeDictionaryPairs
+│   ├── i18n-client.js         # 注入浏览器的纯 DOM 汉化脚本（双层词典、WeakMap 排除缓存、多文本节点合并、localStorage 状态同步与可选悬浮胶囊）
+│   ├── cdp-host.mjs           # 轮询 DevToolsActivePort、注入 Hub/Swarm、设置与自定义词典差量推送、__agyI18nHost 绑定
+│   └── web-ui.mjs             # 127.0.0.1 Sidecar Aux Pane HTTP + SSE 服务（/preload.js、/api/events、token 鉴权与可视化词典编辑）
 ├── scripts/
 │   ├── install.mjs            # 安全安装到 ~/.gemini/config/plugins/agy-zh（含旧版 agy-i18n 数据迁移、锁定重试与原地回退）
 │   └── uninstall.mjs          # 安全卸载（默认保留 settings/自定义词典，--purge 一并清理）
@@ -91,22 +91,23 @@ antigravity-zh-plugin/
 1. **会话列表右键菜单仍是英文（已知边界，用户已确认暂不处理）**：
    - 在会话条目上点击**鼠标右键**弹出的是 Electron 主进程调用的 **Windows 系统原生上下文菜单**，不经过网页 DOM，因此纯 DOM 方案无法翻译（而点击会话行右侧的 **`⋮` 按钮** 若走网页内浮层则可被 DOM 翻译）。
    - **不要**为了翻译原生右键菜单去修改客户端 `app.asar` 或劫持混淆构造函数。
-2. **`translateDynamic` 必须 100% 自包含**：
-   - `lib/cdp-host.mjs` 的 `buildInjectionScript()` 会通过 `${translateDynamic.toString()}` 直接把该函数源码注入浏览器执行上下文。
-   - **严禁**在 `translateDynamic` 内部引用模块外层辅助函数、模块级常量或外部导入，否则浏览器中会抛 `ReferenceError`。所有子函数和映射表必须写在 `translateDynamic` 函数体内部（已有单测 `buildInjectionScript serializes self-contained translateDynamic and runs in isolated VM` 防回归）。
+2. **`createDynamicTranslator` / `translateDynamic` 必须 100% 自包含**：
+   - `lib/cdp-host.mjs` 的 `buildInjectionScript()` 会通过 `(${createDynamicTranslator.toString()})()` 直接把工厂函数源码注入浏览器执行上下文并初始化。
+   - **严禁**在 `createDynamicTranslator` 内部引用模块外层辅助函数、模块级常量或外部导入，否则浏览器中会抛 `ReferenceError`。所有子函数、正则和映射表必须写在 `createDynamicTranslator` 函数体内部（已有单测 `buildInjectionScript serializes self-contained translateDynamic and runs in isolated VM` 防回归）。
 3. **DOM 排除与属性规则不可混淆**：
    - `TEXT_EXCLUDED_SELECTOR` 排除 `textarea`、`input`、`[contenteditable]`、`pre`、`code`、`[data-testid="planner-response-text"]`、`[data-testid="user-input-step"]`、`[data-agy-i18n-ui]` 等，防止破坏用户输入与聊天正文；
    - `ATTR_EXCLUDED_SELECTOR` **不能**包含 `textarea` 和 `input`，否则搜索框的 `placeholder` 无法翻译；
    - 绝不翻译 `aria-label`（避免影响客户端或辅助功能依赖的选择器）。
    - 内部 DOM 属性/全局命名（`data-agy-i18n-*`、`__agyI18n`、`agy-i18n-pill-pos`）与 `sidecars/i18n/` 目录保持不变，避免破坏已有浏览器状态和悬浮胶囊位置记忆。
-4. **客户端查找规范化规则（`lib/i18n-client.js`）**：
-   - 优先级：`zhMap` 精确匹配 → 规整空白与弯引号（`norm`）后匹配（含 `...` ↔ `…` 互转）→ 多词短语（`norm.includes(' ') && norm.length >= 5`）大小写无关匹配 `zhLowerMap` → 尾冒号词干匹配（如 `Model:` → `模型：`）→ `translateDynamic(norm)`。
+4. **客户端查找与双层词典同步（`lib/i18n-client.js`）**：
+   - 优先级：`customMaps.exact` → `baseMaps.exact` → 规整空白与弯引号（`norm`）后查 `lookupStatic`（`customMaps` 优先于 `baseMaps`，含 `...` ↔ `…` 互转与多词短语 `norm.includes(' ') && norm.length >= 5` 大小写无关匹配）→ 尾冒号词干匹配（如 `Model:` → `模型：`）→ `translateDynamic(norm)`。
+   - 切换语言/悬浮按钮或更新自定义词典时通过 `Runtime.evaluate` 下发轻量指令并写入 `localStorage`（`agy-i18n-state`、`agy-i18n-custom-pairs`），不重复下发 284 KB 启动脚本。
    - 不要对单词（无空格或长度 `< 5`）开启全局大小写无关匹配，以防误伤代码或专有名词缩写。
 5. **Windows 目录锁定防护（`scripts/install.mjs`）**：
    - Antigravity Sidecar 运行中或实时杀毒扫描可能锁定插件目录导致 `renameSync` 报 `EPERM`/`EBUSY`/`ENOTEMPTY`。`install.mjs` 已实现非破坏式备份重命名 + `renameWithRetry`（15 次 × 100 ms）+ `syncDirectoryInPlace` 原地覆盖并清理多余旧文件；保留这一机制。
 6. **热更新生效方式**：
    - 每次修改仓库源码后，不会自动同步到已安装插件目录，必须重新执行 `install.ps1`（或 `bash ./install.sh`）；
-   - 仅修改用户的 `custom-dictionary.json` 时，可在右侧 **界面汉化** 面板直接点 **重新加载词典** 热更新；
+   - 仅修改用户的 `custom-dictionary.json` 时，Sidecar 会通过 `fs.watch` 自动防抖监听并差量热更新（也可在右侧 **界面汉化** 面板点 **重新加载词典** 手动触发）；
    - 修改了内置 `dictionary.mjs` / `i18n-client.js` / `cdp-host.mjs` 并重装后，需在 `[Antigravity 界面汉化](customization://agy-zh)` 停用再重新启用插件（或带 `--remote-debugging-port=0` 重启 Antigravity）让 Sidecar 进程重载新代码。
 
 ---
@@ -120,7 +121,7 @@ $root = (Get-Location).Path
 # 1. 语法检查全部 JS/MJS
 Get-ChildItem $root -Recurse -Include *.mjs,*.js | ForEach-Object { & $node --check $_.FullName }
 
-# 2. 运行全部单元测试（预期 14/14 通过）
+# 2. 运行全部单元测试（预期 19/19 通过）
 & $node --test "$root\tests\i18n.test.mjs" "$root\tests\cdp-host.test.mjs"
 
 # 3. 校验全部 JSON（注意 PowerShell 5.1 的 ConvertFrom-Json 默认区分不了大小写键名，lib/community-pairs.json 请用 Node 校验）
