@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.6.0] - 2026-12-05
+
+### Added
+- **停用插件后的漏跳租约自清理机制**：
+  - [lib/i18n-client.js](lib/i18n-client.js) 新增 `renewLease()` 与基于连续漏跳次数（`leaseTickMs` / `leaseMaxMisses`，默认 5 秒 × 5 次）的自动清理定时器；在 Windows 等未触发 `SIGINT`/`SIGTERM` 的停用场景下，约 20–25 秒内自动执行 `dispose()` 还原页面英文，同时避免电脑休眠唤醒造成误清理。
+  - [lib/cdp-host.mjs](lib/cdp-host.mjs) 在每轮轮询检测 Hub 与 Swarm 窗口时顺带调用 `renewLease?.()` 续期。
+- **CI 加固与词典体积预算守卫**：[.github/workflows/test.yml](.github/workflows/test.yml) 将 `actions/checkout` 与 `actions/setup-node` 升级至 `v7`（消除 Node 20 弃用告警），增加 Windows PowerShell 语法解析校验与完整 JSON 列表校验；[tests/i18n.test.mjs](tests/i18n.test.mjs) 新增内置词典条目上限（5,000）与载荷体积上限（350 KB）检查。
+
+### Changed
+- **词典数据与逻辑完全分离**：将原本内联在 [lib/dictionary.mjs](lib/dictionary.mjs) 中的基础词条与补充词条无损拆分为纯 JSON 数据文件 [lib/base-pairs.json](lib/base-pairs.json)（958 条）与 [lib/extra-pairs.json](lib/extra-pairs.json)（910 条），与 [lib/community-pairs.json](lib/community-pairs.json)（1,800 条）统一按优先级合并加载，去重后总计仍为 **3,630 条**。
+
 ## [1.5.0] - 2026-12-05
 
 ### Added

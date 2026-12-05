@@ -26,7 +26,7 @@
 
 ## 2. 当前进度与本机环境
 
-- **插件版本**：`1.5.0`（`plugin.json` `name: "agy-zh"`、`displayName: "Antigravity 界面汉化"` / `package.json`）
+- **插件版本**：`1.6.0`（`plugin.json` `name: "agy-zh"`、`displayName: "Antigravity 界面汉化"` / `package.json`）
 - **源码工作区**：本地开发目录（GitHub 仓库为 `Aloira-ai/antigravity-zh-plugin`）
 - **已安装插件目录**：`~/.gemini/config/plugins/agy-zh`（Windows 为 `%USERPROFILE%\.gemini\config\plugins\agy-zh`）
 - **用户设置与自定义词典目录**：`~/.gemini/antigravity/plugin_data/agy-zh/`（Windows 为 `%USERPROFILE%\.gemini\antigravity\plugin_data\agy-zh\`；安装脚本会自动从旧版 `agy-i18n` 非破坏式迁移）
@@ -41,7 +41,7 @@
 - **当前词典与测试状态**：
   - `BUILTIN_PAIRS` 共 **3,630 条**（958 条裁剪后的 `agy-powertools` MIT 词条 + 872 条 Antigravity 2.0–2.38 原生补充词条 + 1,800 条精选 `zhangsubo/antigravity-chinese-patch` MIT 词条，已去重）；
   - 动态句式 `translateDynamic` 覆盖套餐/积分/额度重置/欢迎问候/工具与文件数/相对时间（`... ago`）/思考与工作耗时（`Thought for ...`、`Worked for ...`、`Working for ...`、`Running for ...`）/执行步骤树汇总与单节点动作文件（`Explored 2 files, 1 search`、`Analyzed ...` 等）/权限与 SSH/计数单位/版本号等；
-  - 单元测试 `tests/i18n.test.mjs` + `tests/cdp-host.test.mjs` 共 **23/23 全部通过**。
+  - 单元测试 `tests/i18n.test.mjs` + `tests/cdp-host.test.mjs` 共 **25/25 全部通过**。
 
 ---
 
@@ -72,10 +72,12 @@ antigravity-zh-plugin/
 ├── lib/
 │   ├── paths.mjs              # 跨平台路径解析、DevToolsActivePort 查找、只读启动与快捷方式命令生成
 │   ├── settings.mjs           # 原子写入 settings.json 与增删改/解析/监听 custom-dictionary.json
+│   ├── base-pairs.json        # 裁剪后的 agy-powertools MIT 基础词条（958条）
+│   ├── extra-pairs.json       # Antigravity 2.0–2.38 原生补充词条（910条）
 │   ├── community-pairs.json   # 精选社区 Antigravity Desktop 补充词条（1800条，MIT）
-│   ├── dictionary.mjs         # BASE_PAIRS + EXTRA_PAIRS + community-pairs.json -> BUILTIN_PAIRS (3630条)、createDynamicTranslator、mergeDictionaryPairs
-│   ├── i18n-client.js         # 注入浏览器的纯 DOM 汉化脚本（双层词典、WeakMap 排除缓存、多文本节点合并、localStorage 同步、可选悬浮胶囊与漏翻采集）
-│   ├── cdp-host.mjs           # 轮询 DevToolsActivePort、注入 Hub/Swarm、设置与自定义词典差量推送、漏翻聚合与诊断探针、__agyI18nHost 绑定
+│   ├── dictionary.mjs         # 加载 base + extra + community JSON -> BUILTIN_PAIRS (3630条)、createDynamicTranslator、mergeDictionaryPairs
+│   ├── i18n-client.js         # 注入浏览器的纯 DOM 汉化脚本（双层词典、WeakMap 排除缓存、多文本节点合并、localStorage 同步、漏跳租约自清理、可选悬浮胶囊与漏翻采集）
+│   ├── cdp-host.mjs           # 轮询 DevToolsActivePort 与续期租约、注入 Hub/Swarm、设置与自定义词典差量推送、漏翻聚合与诊断探针、__agyI18nHost 绑定
 │   └── web-ui.mjs             # 127.0.0.1 Sidecar Aux Pane HTTP + SSE 服务（/preload.js、/api/events、/api/missing、/api/diagnostics 与可视化词典编辑）
 ├── scripts/
 │   ├── install.mjs            # 安全安装到 ~/.gemini/config/plugins/agy-zh（含旧版 agy-i18n 数据迁移、锁定重试与原地回退）
@@ -122,11 +124,11 @@ $root = (Get-Location).Path
 # 1. 语法检查全部 JS/MJS
 Get-ChildItem $root -Recurse -Include *.mjs,*.js | ForEach-Object { & $node --check $_.FullName }
 
-# 2. 运行全部单元测试（预期 23/23 通过）
+# 2. 运行全部单元测试（预期 25/25 通过）
 & $node --test "$root\tests\i18n.test.mjs" "$root\tests\cdp-host.test.mjs"
 
-# 3. 校验全部 JSON（注意 PowerShell 5.1 的 ConvertFrom-Json 默认区分不了大小写键名，lib/community-pairs.json 请用 Node 校验）
-& $node -e "import { readFileSync } from 'node:fs'; for (const p of ['plugin.json','package.json','sidecars/i18n/sidecar.json','lib/community-pairs.json']) JSON.parse(readFileSync(p, 'utf8'));"
+# 3. 校验全部 JSON（注意 PowerShell 5.1 的 ConvertFrom-Json 默认区分不了大小写键名，词典 JSON 请用 Node 校验）
+& $node -e "import { readFileSync } from 'node:fs'; for (const p of ['plugin.json','package.json','sidecars/i18n/sidecar.json','lib/base-pairs.json','lib/extra-pairs.json','lib/community-pairs.json']) JSON.parse(readFileSync(p, 'utf8'));"
 
 # 4. 重新安装到 ~/.gemini/config/plugins/agy-zh
 powershell -NoProfile -ExecutionPolicy Bypass -File "$root\install.ps1"
@@ -136,6 +138,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$root\install.ps1"
 
 ## 6. 后续常见维护方向
 
-- **补充新界面漏翻词条**：用户发来新截图/英文词条时，添加到 `lib/dictionary.mjs` 的 `EXTRA_PAIRS`（或动效/动态数字格式加入 `translateDynamic`），确保不与 `BASE_PAIRS` 重复，补测并运行 `install.ps1`。
+- **补充新界面漏翻词条**：用户发来新截图或使用漏翻采集器收集到新英文词条时，添加到 `lib/extra-pairs.json`（或动效/动态数字格式加入 `createDynamicTranslator`），确保符合 `GLOSSARY.md` 且不与 `base-pairs.json` 重复，补测并运行 `install.ps1`。
 - **同步上游词库**：可按需抓取 `https://raw.githubusercontent.com/WhiteBr1ck/agy-powertools/main/lib/native-i18n.js` 对比新增词条（注意继续剔除 Powertools 专属面板词汇，并保持 MIT 版权声明）。
 - **Antigravity 客户端升级后“等待调试端口”排查**：99% 是升级重启未带参数或安装器覆盖了快捷方式，确认快捷方式目标末尾仍保留 `--remote-debugging-port=0` 后完全退出客户端（含托盘）重启即可。

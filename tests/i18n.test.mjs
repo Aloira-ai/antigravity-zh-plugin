@@ -229,7 +229,18 @@ test('dictionary integrity: pruned, deduplicated, and dynamic rules work', () =>
   const manifest = JSON.parse(readFileSync(new URL('../plugin.json', import.meta.url), 'utf8'));
   assert.equal(pkg.version, manifest.version, 'package.json and plugin.json versions must match');
 
-  assert.ok(BUILTIN_PAIRS.length >= 2500, `expected >= 2500 pairs, got ${BUILTIN_PAIRS.length}`);
+  assert.ok(BUILTIN_PAIRS.length >= 2500 && BUILTIN_PAIRS.length <= 5000, `expected 2500..5000 pairs, got ${BUILTIN_PAIRS.length}`);
+  const payloadBytes = Buffer.byteLength(JSON.stringify(BUILTIN_PAIRS), 'utf8');
+  assert.ok(payloadBytes <= 350 * 1024, `BUILTIN_PAIRS JSON payload exceeded 350KB budget: ${payloadBytes}`);
+  for (const jsonName of ['base-pairs.json', 'extra-pairs.json', 'community-pairs.json']) {
+    const obj = JSON.parse(readFileSync(new URL(`../lib/${jsonName}`, import.meta.url), 'utf8'));
+    assert.ok(obj && typeof obj === 'object' && !Array.isArray(obj), `${jsonName} must be a JSON object`);
+    for (const [k, v] of Object.entries(obj)) {
+      assert.equal(typeof k, 'string');
+      assert.equal(typeof v, 'string');
+      assert.ok(k.trim().length > 0 && v.trim().length > 0, `${jsonName} contains empty key/value`);
+    }
+  }
   const map = new Map(BUILTIN_PAIRS);
   assert.equal(map.size, BUILTIN_PAIRS.length, 'BUILTIN_PAIRS must not contain duplicate keys');
 
@@ -1657,4 +1668,69 @@ test('Web UI HTTP server exposes /api/missing and /api/diagnostics with auth and
   } finally {
     await close();
   }
+});
+
+test('DOM localizer auto-disposes after missed lease heartbeats and resets on renewLease', () => {
+  const { doc, win, MockText, MockElement, MockMutationObserver } = createDomMock();
+  const label = new MockElement('span');
+  const txt = new MockText('Settings');
+  label.appendChild(txt);
+  doc.body.appendChild(label);
+
+  let intervalIdSeq = 0;
+  const intervals = new Map();
+  const fakeSetInterval = (fn, ms) => {
+    const id = ++intervalIdSeq;
+    intervals.set(id, { fn, ms });
+    return id;
+  };
+  const fakeClearInterval = id => {
+    intervals.delete(id);
+  };
+
+  const ctx = vm.createContext({
+    document: doc,
+    window: win,
+    MutationObserver: MockMutationObserver,
+    NodeFilter: { SHOW_ELEMENT: 1, SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2, FILTER_SKIP: 3 },
+    setInterval: fakeSetInterval,
+    clearInterval: fakeClearInterval,
+    __agyI18nConfig: {
+      version: '1.6.0',
+      language: 'zh-CN',
+      floatingButton: false,
+      leaseTickMs: 5000,
+      leaseMaxMisses: 3,
+      isTopFrame: true,
+      pairs: [['Settings', '设置']],
+      customPairs: [],
+      translateDynamic
+    }
+  });
+  ctx.globalThis = ctx;
+  vm.runInContext(CLIENT_SOURCE, ctx);
+
+  assert.equal(txt.nodeValue, '设置');
+  assert.equal(intervals.size, 1);
+  const [{ fn: tick, ms }] = [...intervals.values()];
+  assert.equal(ms, 5000);
+
+  // 2 missed ticks -> still active
+  tick();
+  tick();
+  assert.equal(txt.nodeValue, '设置');
+  assert.ok(ctx.__agyI18n);
+
+  // Renew resets missed count
+  ctx.__agyI18n.renewLease();
+  tick();
+  tick();
+  assert.equal(txt.nodeValue, '设置');
+  assert.ok(ctx.__agyI18n);
+
+  // 3rd consecutive missed tick triggers dispose and restores English
+  tick();
+  assert.equal(txt.nodeValue, 'Settings');
+  assert.equal(ctx.__agyI18n, undefined);
+  assert.equal(intervals.size, 0);
 });

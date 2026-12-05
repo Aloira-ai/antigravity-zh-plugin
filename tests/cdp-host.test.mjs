@@ -205,6 +205,8 @@ test('install and uninstall manage plugin files safely without touching config.j
     assert.ok(existsSync(join(installed.destination, 'plugin.json')));
     assert.ok(existsSync(join(installed.destination, 'sidecars', 'i18n', 'sidecar.json')));
     assert.ok(existsSync(join(installed.destination, 'sidecars', 'i18n', 'main.mjs')));
+    assert.ok(existsSync(join(installed.destination, 'lib', 'base-pairs.json')));
+    assert.ok(existsSync(join(installed.destination, 'lib', 'extra-pairs.json')));
     assert.ok(existsSync(join(installed.destination, 'lib', 'community-pairs.json')));
     assert.ok(existsSync(join(installed.destination, 'lib', 'dictionary.mjs')));
     assert.ok(existsSync(join(installed.destination, 'lib', 'i18n-client.js')));
@@ -635,6 +637,66 @@ test('CDP host aggregates missing strings, clears them, and collects diagnostics
     assert.equal(diag.windows.length, 2);
     assert.equal(diag.windows[0].client.stats.textNodes, 42);
     assert.equal(diag.windows[1].client.stats.textNodes, 9);
+
+    await host.stop();
+  } finally {
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+test('CDP host configures lease heartbeats on boot script and renews lease during polls', async () => {
+  const tempDir = mkdtempSync(join(tmpdir(), 'agy-zh-lease-'));
+  try {
+    const portFile = join(tempDir, 'DevToolsActivePort');
+    writeFileSync(portFile, '45678\n/devtools/browser/test\n', 'utf8');
+
+    const settings = createSettingsStore(join(tempDir, 'data'));
+    const hubTarget = {
+      id: 'hub-lease',
+      type: 'page',
+      url: 'https://127.0.0.1:9443/c/conv-lease',
+      title: 'Antigravity',
+      webSocketDebuggerUrl: 'ws://127.0.0.1:45678/devtools/page/hub-lease'
+    };
+    const swarmTarget = {
+      id: 'swarm-lease',
+      type: 'iframe',
+      url: 'plugin://swarm--swarm_board-lease/index.html',
+      webSocketDebuggerUrl: 'ws://127.0.0.1:45678/devtools/page/swarm-lease'
+    };
+
+    const hubClient = createMockCdpClient('hub-lease', { frameId: 'frame-lease', isHub: true });
+    const swarmClient = createMockCdpClient('swarm-lease');
+    const clientsByUrl = new Map([
+      [hubTarget.webSocketDebuggerUrl, hubClient],
+      [swarmTarget.webSocketDebuggerUrl, swarmClient]
+    ]);
+
+    const host = startCdpHost({
+      version: '1.6.0',
+      settings,
+      getPairs: () => BUILTIN_PAIRS.slice(0, 5),
+      getCustomPairs: () => [],
+      portFile,
+      pollIntervalMs: 0,
+      leaseTickMs: 5000,
+      leaseMaxMisses: 4,
+      connect: async url => clientsByUrl.get(url),
+      fetcher: async () => ({
+        ok: true,
+        status: 200,
+        json: async () => [hubTarget, swarmTarget]
+      })
+    });
+
+    await host.ready;
+    const bootCall = hubClient.calls.find(c => c.method === 'Page.addScriptToEvaluateOnNewDocument');
+    assert.ok(bootCall.params.source.includes('"leaseTickMs":5000'));
+    assert.ok(bootCall.params.source.includes('"leaseMaxMisses":4'));
+
+    await host.checkNow();
+    assert.ok(hubClient.calls.some(c => c.method === 'Runtime.evaluate' && String(c.params.expression).includes('renewLease?.()')));
+    assert.ok(swarmClient.calls.some(c => c.method === 'Runtime.evaluate' && String(c.params.expression).includes('renewLease?.()')));
 
     await host.stop();
   } finally {
