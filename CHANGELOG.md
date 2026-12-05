@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.5.0] - 2026-12-05
+
+### Added
+- **漏翻采集器（默认关闭，调试可选）**：
+  - [lib/settings.mjs](lib/settings.mjs) 新增 `collectMissing`（默认 `false`）设置项；[lib/i18n-client.js](lib/i18n-client.js) 在开启且处于简体中文模式时，本地收集最多 500 条未匹配的英文 UI 文案（自动过滤 URL、文件路径、邮箱、哈希/UUID、纯版本号与中文混杂文本，新增译文或关闭开关时自动清理）。
+  - [lib/cdp-host.mjs](lib/cdp-host.mjs) 新增 `getMissingStrings()`、`clearMissingStrings()`；[lib/web-ui.mjs](lib/web-ui.mjs) 新增 `GET/DELETE /api/missing` 与可折叠「漏翻采集（调试用）」卡片，支持一键点击回填翻译、复制 JSON 模板与清空。
+- **诊断信息面板与词典搜索导出**：
+  - [lib/cdp-host.mjs](lib/cdp-host.mjs) 新增 `getDiagnostics()`，[lib/web-ui.mjs](lib/web-ui.mjs) 新增 `GET /api/diagnostics` 与可折叠「诊断信息」卡片（一键复制插件/Node/平台版本、各窗口 `buildId` 与已翻译节点统计）。
+  - 在「翻译词典」卡片新增关键词过滤输入框与 **导出 JSON** 按钮，[sidecars/i18n/main.mjs](sidecars/i18n/main.mjs) 将面板展示的自定义词条上限从 200 条提升至 500 条。
+- **术语规范文档与单测校验**：新增 [GLOSSARY.md](GLOSSARY.md) 规范核心 UI 术语，并在单元测试中校验禁用译名与术语一致性；同步修正 [lib/dictionary.mjs](lib/dictionary.mjs) 中 2 处 `浏览器子代理` 为 `浏览器子智能体`。
+
+### Fixed
+- **修复 macOS 自定义词典监听符号链接与 FSEvents 时序问题**：[lib/settings.mjs](lib/settings.mjs) 的 `watchCustomDictionary` 使用 `realpathSync` 与 `basename` 兼容 macOS `/var` 符号链接目录，并加固跨平台监听单元测试。
+
 ## [1.4.0] - 2026-12-05
 
 ### Added

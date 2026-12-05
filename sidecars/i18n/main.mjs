@@ -46,7 +46,7 @@ if (isMain) {
       customCount: customPairs.length,
       totalCount: mergedPairs.length,
       customPath: settings.customDictionaryPath,
-      customEntries: customPairs.slice(0, 200)
+      customEntries: customPairs.slice(0, 500)
     },
     launchCommand: cachedLaunchCommand,
     shortcutCommand: cachedShortcutCommand
@@ -91,7 +91,10 @@ if (isMain) {
       lastCustomSignature = JSON.stringify(customPairs);
       await cdpHost.reloadDictionary();
       return getSnapshot();
-    }
+    },
+    onGetMissing: () => cdpHost.getMissingStrings(),
+    onClearMissing: () => cdpHost.clearMissingStrings(),
+    onGetDiagnostics: () => cdpHost.getDiagnostics()
   }).catch(err => {
     console.error('[agy-zh] Web UI failed to start:', err?.message || err);
     const fallback = async () => {};

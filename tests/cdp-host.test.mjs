@@ -548,3 +548,96 @@ test('CDP host pushes lightweight settings and custom-dictionary deltas without 
     rmSync(tempDir, { recursive: true, force: true });
   }
 });
+
+test('CDP host aggregates missing strings, clears them, and collects diagnostics across targets', async () => {
+  const tempDir = mkdtempSync(join(tmpdir(), 'agy-zh-diag-'));
+  try {
+    const portFile = join(tempDir, 'DevToolsActivePort');
+    writeFileSync(portFile, '45678\n/devtools/browser/test\n', 'utf8');
+
+    const settings = createSettingsStore(join(tempDir, 'data'));
+    const hubTarget = {
+      id: 'hub-diag',
+      type: 'page',
+      url: 'https://127.0.0.1:9443/c/conv-diag',
+      title: 'Antigravity',
+      webSocketDebuggerUrl: 'ws://127.0.0.1:45678/devtools/page/hub-diag'
+    };
+    const swarmTarget = {
+      id: 'swarm-diag',
+      type: 'iframe',
+      url: 'plugin://swarm--swarm_board-diag/index.html',
+      webSocketDebuggerUrl: 'ws://127.0.0.1:45678/devtools/page/swarm-diag'
+    };
+
+    const wrapDiagClient = (baseClient, missingList, diagPayload) => {
+      const origSend = baseClient.send.bind(baseClient);
+      baseClient.send = async (method, params = {}) => {
+        if (method === 'Runtime.evaluate') {
+          const expr = String(params.expression || '');
+          if (expr === 'globalThis.__agyI18n?.missing || []') {
+            return { result: { value: missingList } };
+          }
+          if (expr.includes('stats: a.stats')) {
+            return { result: { value: diagPayload } };
+          }
+        }
+        return origSend(method, params);
+      };
+      return baseClient;
+    };
+
+    const hubClient = wrapDiagClient(
+      createMockCdpClient('hub-diag', { frameId: 'frame-diag', isHub: true }),
+      ['Beta Feature', 'Alpha Feature'],
+      { version: '1.5.0', buildId: 'hubhash123', language: 'zh-CN', customRev: 1, collectMissing: true, stats: { textNodes: 42 } }
+    );
+    const swarmClient = wrapDiagClient(
+      createMockCdpClient('swarm-diag'),
+      ['Beta Feature', 'Gamma Item'],
+      { version: '1.5.0', buildId: 'swarmhash456', language: 'zh-CN', customRev: 1, collectMissing: true, stats: { textNodes: 9 } }
+    );
+
+    const clientsByUrl = new Map([
+      [hubTarget.webSocketDebuggerUrl, hubClient],
+      [swarmTarget.webSocketDebuggerUrl, swarmClient]
+    ]);
+
+    const host = startCdpHost({
+      version: '1.5.0',
+      settings,
+      getPairs: () => BUILTIN_PAIRS.slice(0, 5),
+      getCustomPairs: () => [],
+      portFile,
+      pollIntervalMs: 0,
+      connect: async url => clientsByUrl.get(url),
+      fetcher: async () => ({
+        ok: true,
+        status: 200,
+        json: async () => [hubTarget, swarmTarget]
+      })
+    });
+
+    await host.ready;
+    const missing = await host.getMissingStrings();
+    assert.deepEqual(missing, ['Alpha Feature', 'Beta Feature', 'Gamma Item']);
+
+    await host.clearMissingStrings();
+    assert.ok(hubClient.calls.some(c => c.method === 'Runtime.evaluate' && c.params.expression === 'globalThis.__agyI18n?.clearMissing?.()'));
+    assert.ok(swarmClient.calls.some(c => c.method === 'Runtime.evaluate' && c.params.expression === 'globalThis.__agyI18n?.clearMissing?.()'));
+
+    const diag = await host.getDiagnostics();
+    assert.equal(diag.version, '1.5.0');
+    assert.equal(diag.nodeVersion, process.versions.node);
+    assert.equal(diag.platform, process.platform);
+    assert.equal(diag.cdp.hubCount, 1);
+    assert.equal(diag.cdp.swarmCount, 1);
+    assert.equal(diag.windows.length, 2);
+    assert.equal(diag.windows[0].client.stats.textNodes, 42);
+    assert.equal(diag.windows[1].client.stats.textNodes, 9);
+
+    await host.stop();
+  } finally {
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});

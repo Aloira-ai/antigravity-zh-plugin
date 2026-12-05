@@ -464,11 +464,15 @@ test('settings store validates, persists atomically, and merges custom dictionar
     assert.deepEqual(store.get(), DEFAULT_SETTINGS);
 
     const updated = store.set({ language: 'en', floatingButton: true });
-    assert.deepEqual(updated, { language: 'en', floatingButton: true });
-    assert.deepEqual(createSettingsStore(tempDir).get(), { language: 'en', floatingButton: true });
+    assert.deepEqual(updated, { language: 'en', floatingButton: true, collectMissing: false });
+    assert.deepEqual(createSettingsStore(tempDir).get(), { language: 'en', floatingButton: true, collectMissing: false });
+
+    const withCollect = store.set({ collectMissing: true });
+    assert.deepEqual(withCollect, { language: 'en', floatingButton: true, collectMissing: true });
 
     assert.throws(() => store.set({ language: 'zh-TW' }));
     assert.throws(() => store.set({ floatingButton: 'yes' }));
+    assert.throws(() => store.set({ collectMissing: 'yes' }));
     assert.throws(() => store.set({ unknownKey: true }));
     assert.throws(() => store.set([]));
 
@@ -1402,8 +1406,12 @@ test('DOM localizer supports two-tier updateCustomPairs and localStorage state/r
 test('watchCustomDictionary fires debounced callback on external file change', async () => {
   const tempDir = mkdtempSync(join(tmpdir(), 'agy-zh-watch-'));
   let stopWatch = () => {};
+  let retryTimer = null;
+  let timeoutTimer = null;
   try {
     const store = createSettingsStore(tempDir);
+    writeFileSync(store.customDictionaryPath, '{}\n', 'utf8');
+
     let hits = 0;
     const fired = new Promise(resolve => {
       stopWatch = store.watchCustomDictionary(() => {
@@ -1412,14 +1420,26 @@ test('watchCustomDictionary fires debounced callback on external file change', a
       }, { debounceMs: 40 });
     });
 
+    await new Promise(r => setTimeout(r, 80));
     writeFileSync(store.customDictionaryPath, JSON.stringify({ WatchKey: '监听测试' }), 'utf8');
+
+    retryTimer = setTimeout(() => {
+      try {
+        writeFileSync(store.customDictionaryPath, JSON.stringify({ WatchKey: '监听测试' }) + '\n', 'utf8');
+      } catch {}
+    }, 500);
+
     await Promise.race([
       fired,
-      new Promise((_, reject) => setTimeout(() => reject(new Error('watchCustomDictionary timed out')), 3000))
+      new Promise((_, reject) => {
+        timeoutTimer = setTimeout(() => reject(new Error('watchCustomDictionary timed out')), 5000);
+      })
     ]);
     assert.ok(hits >= 1);
     assert.deepEqual(store.loadCustomDictionary(), [['WatchKey', '监听测试']]);
   } finally {
+    if (retryTimer) clearTimeout(retryTimer);
+    if (timeoutTimer) clearTimeout(timeoutTimer);
     stopWatch();
     rmSync(tempDir, { recursive: true, force: true });
   }
@@ -1489,6 +1509,151 @@ test('Web UI HTTP server streams live state via SSE /api/events and closes clean
 
     assert.equal(received[0].settings.language, 'zh-CN');
     assert.equal(received[1].settings.language, 'en');
+  } finally {
+    await close();
+  }
+});
+
+test('dictionary adheres to GLOSSARY terminology rules', () => {
+  for (const [k, v] of BUILTIN_PAIRS) {
+    if (/\bartifacts?\b/i.test(k)) {
+      assert.equal(/工件|制品/.test(v), false, `Artifact must be 产物, got ${k} -> ${v}`);
+    }
+    if (/\bworkspaces?\b/i.test(k)) {
+      assert.equal(v.includes('工作空间'), false, `Workspace must be 工作区, got ${k} -> ${v}`);
+    }
+    if (/\bsubagents?\b/i.test(k)) {
+      assert.equal(v.includes('子代理'), false, `Subagent must be 子智能体, got ${k} -> ${v}`);
+    }
+    if (/\bagents?\b/i.test(k)) {
+      assert.equal(v.includes('代理'), false, `Agent must not use 代理, got ${k} -> ${v}`);
+    }
+    if (/\btokens?\b/i.test(k)) {
+      assert.equal(/令牌|词元/.test(v), false, `Token must remain Token, got ${k} -> ${v}`);
+    }
+  }
+});
+
+test('DOM localizer missing-string collector respects opt-in flag, filters noise, and clears on translation', () => {
+  const { doc, win, MockText, MockElement, MockMutationObserver } = createDomMock();
+
+  const wrap = new MockElement('div');
+  const unmatchedEl = new MockElement('span');
+  const unmatchedTxt = new MockText('Brand New Feature');
+  unmatchedEl.appendChild(unmatchedTxt);
+  unmatchedEl.setAttribute('title', 'New Tooltip');
+
+  const noiseUrl = new MockElement('span');
+  noiseUrl.appendChild(new MockText('https://example.com/docs'));
+  const noisePath = new MockElement('span');
+  noisePath.appendChild(new MockText('/usr/bin/node'));
+  const noiseEmail = new MockElement('span');
+  noiseEmail.appendChild(new MockText('a@b.com'));
+  const noiseZh = new MockElement('span');
+  noiseZh.appendChild(new MockText('已是中文'));
+  const noiseCode = new MockElement('code');
+  noiseCode.appendChild(new MockText('Excluded Code'));
+
+  wrap.appendChild(unmatchedEl);
+  wrap.appendChild(noiseUrl);
+  wrap.appendChild(noisePath);
+  wrap.appendChild(noiseEmail);
+  wrap.appendChild(noiseZh);
+  wrap.appendChild(noiseCode);
+  doc.body.appendChild(wrap);
+
+  const ctx = vm.createContext({
+    document: doc,
+    window: win,
+    MutationObserver: MockMutationObserver,
+    NodeFilter: { SHOW_ELEMENT: 1, SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2, FILTER_SKIP: 3 },
+    __agyI18nConfig: {
+      version: '1.5.0',
+      language: 'zh-CN',
+      floatingButton: false,
+      collectMissing: false,
+      isTopFrame: true,
+      pairs: [['Settings', '设置']],
+      customPairs: [],
+      translateDynamic
+    }
+  });
+  ctx.globalThis = ctx;
+  vm.runInContext(CLIENT_SOURCE, ctx);
+
+  assert.equal(ctx.__agyI18n.collectMissing, false);
+  assert.deepEqual([...ctx.__agyI18n.missing], []);
+
+  ctx.__agyI18n.setCollectMissing(true);
+  assert.equal(ctx.__agyI18n.collectMissing, true);
+  assert.deepEqual([...ctx.__agyI18n.missing], ['Brand New Feature', 'New Tooltip']);
+  assert.equal(ctx.__agyI18n.stats.missingCount, 2);
+
+  // Translating via custom dictionary removes the matched item from missing
+  ctx.__agyI18n.updateCustomPairs([['Brand New Feature', '全新功能']], 2);
+  assert.equal(unmatchedTxt.nodeValue, '全新功能');
+  assert.deepEqual([...ctx.__agyI18n.missing], ['New Tooltip']);
+
+  ctx.__agyI18n.clearMissing();
+  assert.deepEqual([...ctx.__agyI18n.missing], []);
+
+  ctx.__agyI18n.setCollectMissing(false);
+  assert.equal(ctx.__agyI18n.collectMissing, false);
+  ctx.__agyI18n.dispose();
+});
+
+test('Web UI HTTP server exposes /api/missing and /api/diagnostics with auth and UI controls', async () => {
+  let missing = ['Unmatched Label'];
+  const close = await startWebUi({
+    port: 0,
+    allowEphemeral: true,
+    token: 'secret-token',
+    version: '1.5.0',
+    getStatus: () => ({
+      settings: { language: 'zh-CN', floatingButton: false, collectMissing: true },
+      cdp: { connected: true, debugPortReached: true, hubCount: 1, swarmCount: 0 },
+      dictionary: { builtinCount: BUILTIN_PAIRS.length, customCount: 0, customEntries: [] }
+    }),
+    onGetMissing: async () => missing,
+    onClearMissing: async () => {
+      missing = [];
+    },
+    onGetDiagnostics: async () => ({
+      version: '1.5.0',
+      nodeVersion: process.versions.node,
+      windows: [{ id: 'hub-1', kind: 'hub', client: { buildId: 'abc123', stats: { textNodes: 10 } } }]
+    })
+  });
+
+  try {
+    const base = `http://127.0.0.1:${close.port}`;
+    const html = await (await fetch(`${base}/?token=secret-token`)).text();
+    for (const marker of ['id="collect-switch"', 'id="missing-list"', 'id="diag-output"', 'id="custom-filter"', 'id="export-dict-btn"']) {
+      assert.ok(html.includes(marker), `HTML should include ${marker}`);
+    }
+
+    assert.equal((await fetch(`${base}/api/missing`)).status, 401);
+    assert.equal((await fetch(`${base}/api/missing`, { method: 'DELETE' })).status, 401);
+    assert.equal((await fetch(`${base}/api/diagnostics`)).status, 401);
+
+    const missingRes = await fetch(`${base}/api/missing`, { headers: { 'x-sidecar-token': 'secret-token' } });
+    assert.equal(missingRes.status, 200);
+    const missingJson = await missingRes.json();
+    assert.equal(missingJson.enabled, true);
+    assert.deepEqual(missingJson.items, ['Unmatched Label']);
+
+    const clearRes = await fetch(`${base}/api/missing`, {
+      method: 'DELETE',
+      headers: { 'x-sidecar-token': 'secret-token' }
+    });
+    assert.equal(clearRes.status, 200);
+    assert.deepEqual((await clearRes.json()).items, []);
+
+    const diagRes = await fetch(`${base}/api/diagnostics`, { headers: { 'x-sidecar-token': 'secret-token' } });
+    assert.equal(diagRes.status, 200);
+    const diagJson = await diagRes.json();
+    assert.equal(diagJson.version, '1.5.0');
+    assert.equal(diagJson.windows[0].client.buildId, 'abc123');
   } finally {
     await close();
   }

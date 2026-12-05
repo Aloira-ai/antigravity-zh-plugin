@@ -26,11 +26,11 @@
 
 ## 2. 当前进度与本机环境
 
-- **插件版本**：`1.4.0`（`plugin.json` `name: "agy-zh"`、`displayName: "Antigravity 界面汉化"` / `package.json`）
+- **插件版本**：`1.5.0`（`plugin.json` `name: "agy-zh"`、`displayName: "Antigravity 界面汉化"` / `package.json`）
 - **源码工作区**：本地开发目录（GitHub 仓库为 `Aloira-ai/antigravity-zh-plugin`）
 - **已安装插件目录**：`~/.gemini/config/plugins/agy-zh`（Windows 为 `%USERPROFILE%\.gemini\config\plugins\agy-zh`）
 - **用户设置与自定义词典目录**：`~/.gemini/antigravity/plugin_data/agy-zh/`（Windows 为 `%USERPROFILE%\.gemini\antigravity\plugin_data\agy-zh\`；安装脚本会自动从旧版 `agy-i18n` 非破坏式迁移）
-  - `settings.json`：`{ "language": "zh-CN" | "en", "floatingButton": boolean }`
+  - `settings.json`：`{ "language": "zh-CN" | "en", "floatingButton": boolean, "collectMissing": boolean }`
   - `custom-dictionary.json`：可选用户自定义覆盖词典（`{ "英文原文": "中文译文" }`，最多 5000 条）
 - **Node.js 运行环境（重要）**：
   - 若本机全局 `PATH` 中**没有** `node`，开发、校验和跑测试可直接使用 Antigravity 内置 Node（支持原生 `node:test`、`fetch`、`WebSocket`、`node:vm`，要求 `>=22.13`）：
@@ -41,7 +41,7 @@
 - **当前词典与测试状态**：
   - `BUILTIN_PAIRS` 共 **3,630 条**（958 条裁剪后的 `agy-powertools` MIT 词条 + 872 条 Antigravity 2.0–2.38 原生补充词条 + 1,800 条精选 `zhangsubo/antigravity-chinese-patch` MIT 词条，已去重）；
   - 动态句式 `translateDynamic` 覆盖套餐/积分/额度重置/欢迎问候/工具与文件数/相对时间（`... ago`）/思考与工作耗时（`Thought for ...`、`Worked for ...`、`Working for ...`、`Running for ...`）/执行步骤树汇总与单节点动作文件（`Explored 2 files, 1 search`、`Analyzed ...` 等）/权限与 SSH/计数单位/版本号等；
-  - 单元测试 `tests/i18n.test.mjs` + `tests/cdp-host.test.mjs` 共 **19/19 全部通过**。
+  - 单元测试 `tests/i18n.test.mjs` + `tests/cdp-host.test.mjs` 共 **23/23 全部通过**。
 
 ---
 
@@ -58,6 +58,7 @@ antigravity-zh-plugin/
 ├── LICENSE                    # MIT 协议（含 WhiteBr1ck/agy-powertools、zhangsubo/antigravity-chinese-patch、guuguo/antigravity-zh-launcher 致谢）
 ├── README.md                  # 用户安装、启动参数、自定义词典、更新与卸载说明
 ├── CHANGELOG.md               # 版本变更记录
+├── GLOSSARY.md                # 核心 UI 术语规范（单元测试强制校验禁用译名）
 ├── HANDOFF.md                 # 本交接文档
 ├── install.ps1 / uninstall.ps1# Windows 远程一行安装与独立安全卸载脚本（自动回退 agy-node.cmd）
 ├── install.sh / uninstall.sh  # macOS / Linux 远程一行安装与独立安全卸载脚本（自动回退 agy-node）
@@ -73,9 +74,9 @@ antigravity-zh-plugin/
 │   ├── settings.mjs           # 原子写入 settings.json 与增删改/解析/监听 custom-dictionary.json
 │   ├── community-pairs.json   # 精选社区 Antigravity Desktop 补充词条（1800条，MIT）
 │   ├── dictionary.mjs         # BASE_PAIRS + EXTRA_PAIRS + community-pairs.json -> BUILTIN_PAIRS (3630条)、createDynamicTranslator、mergeDictionaryPairs
-│   ├── i18n-client.js         # 注入浏览器的纯 DOM 汉化脚本（双层词典、WeakMap 排除缓存、多文本节点合并、localStorage 状态同步与可选悬浮胶囊）
-│   ├── cdp-host.mjs           # 轮询 DevToolsActivePort、注入 Hub/Swarm、设置与自定义词典差量推送、__agyI18nHost 绑定
-│   └── web-ui.mjs             # 127.0.0.1 Sidecar Aux Pane HTTP + SSE 服务（/preload.js、/api/events、token 鉴权与可视化词典编辑）
+│   ├── i18n-client.js         # 注入浏览器的纯 DOM 汉化脚本（双层词典、WeakMap 排除缓存、多文本节点合并、localStorage 同步、可选悬浮胶囊与漏翻采集）
+│   ├── cdp-host.mjs           # 轮询 DevToolsActivePort、注入 Hub/Swarm、设置与自定义词典差量推送、漏翻聚合与诊断探针、__agyI18nHost 绑定
+│   └── web-ui.mjs             # 127.0.0.1 Sidecar Aux Pane HTTP + SSE 服务（/preload.js、/api/events、/api/missing、/api/diagnostics 与可视化词典编辑）
 ├── scripts/
 │   ├── install.mjs            # 安全安装到 ~/.gemini/config/plugins/agy-zh（含旧版 agy-i18n 数据迁移、锁定重试与原地回退）
 │   └── uninstall.mjs          # 安全卸载（默认保留 settings/自定义词典，--purge 一并清理）
@@ -121,7 +122,7 @@ $root = (Get-Location).Path
 # 1. 语法检查全部 JS/MJS
 Get-ChildItem $root -Recurse -Include *.mjs,*.js | ForEach-Object { & $node --check $_.FullName }
 
-# 2. 运行全部单元测试（预期 19/19 通过）
+# 2. 运行全部单元测试（预期 23/23 通过）
 & $node --test "$root\tests\i18n.test.mjs" "$root\tests\cdp-host.test.mjs"
 
 # 3. 校验全部 JSON（注意 PowerShell 5.1 的 ConvertFrom-Json 默认区分不了大小写键名，lib/community-pairs.json 请用 Node 校验）

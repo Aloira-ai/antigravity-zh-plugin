@@ -101,6 +101,7 @@ cd antigravity-zh-plugin
 - **面板内可视化增删（推荐）**：直接在右侧 **界面汉化** 面板的「翻译词典」卡片输入英文原文与中文译文并点 **添加**（点击已有词条可快速回填修改，或一键删除），保存后立即热生效，无需重启。
 - **对话配置（内置 `/agy-zh` 技能）**：在插件详情页点击推荐提示词，或直接对 Antigravity 说“检查汉化状态 / 往自定义词典把 XXX 翻译成 YYY”。
 - **手动编辑 JSON 文件**：文件位于 `~/.gemini/antigravity/plugin_data/agy-zh/custom-dictionary.json`（Windows 为 `%USERPROFILE%\.gemini\antigravity\plugin_data\agy-zh\custom-dictionary.json`），保存后会自动监听重载生效（也可随时在面板点 **重新加载词典** 手动刷新）。
+- **面板内搜索、导出与调试工具**：在 **翻译词典** 卡片中支持关键词搜索与 **导出 JSON**；下方提供可折叠的 **漏翻采集（调试用）**（默认关闭，开启后仅在本地暂存未翻译的英文 UI 文案，点击即可一键回填翻译）与 **诊断信息** 卡片（一键复制当前版本、已连接窗口与统计数据，方便排查问题）。
 
 ## 常见问题与已知边界
 
@@ -157,7 +158,7 @@ Antigravity 会先对比本地版本与 GitHub 最新 Release 并展示更新内
 
 ## 开源协议与致谢
 
-- 本项目基于 [MIT License](LICENSE) 开源，欢迎通过 Issue / PR 补充漏翻词条或修正译文。
+- 本项目基于 [MIT License](LICENSE) 开源，欢迎通过 Issue / PR 补充漏翻词条或修正译文（贡献词条前请参考 [GLOSSARY.md](GLOSSARY.md) 术语规范）。
 - 内置界面翻译词典与纯 DOM 规则参考并致谢以下 MIT 开源项目：
   - [WhiteBr1ck/agy-powertools](https://github.com/WhiteBr1ck/agy-powertools)（`lib/native-i18n.js`, Copyright (c) 2026 WhiteBr1ck）
   - [zhangsubo/antigravity-chinese-patch](https://github.com/zhangsubo/antigravity-chinese-patch)（`locales/src/`, Copyright (c) 2026 TeacherXuAI）
