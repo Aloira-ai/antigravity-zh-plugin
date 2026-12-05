@@ -296,6 +296,22 @@ test('dictionary integrity: pruned, deduplicated, and dynamic rules work', () =>
   assert.equal(map.get('Steer while it works…'), '在执行时补充引导…');
   assert.equal(map.get('Add Environment Variable'), '添加环境变量');
   assert.equal(map.get('Delete project'), '删除项目');
+  assert.equal(map.get('API Keys'), 'API 密钥');
+  assert.equal(map.get('Gemini API Key'), 'Gemini API 密钥');
+  assert.equal(map.get('Banked Resets'), '配额重置券');
+  assert.equal(map.get('This project is in Restricted Mode'), '此项目处于受限模式');
+  assert.equal(map.get('Computer use: app permissions'), '电脑操控：应用权限');
+  assert.equal(map.get('Deny & Stop'), '拒绝并停止');
+  assert.equal(map.get('Live browser'), '实时浏览器');
+  assert.equal(map.get('Import from Chrome'), '从 Chrome 导入');
+  assert.equal(map.get('Approved Sites'), '已批准网站');
+  assert.equal(map.get('Same conversation each run'), '每次运行复用同一会话');
+  assert.equal(map.get('Hide name and email'), '隐藏姓名与邮箱');
+  assert.equal(map.get('Seasonal touches'), '节日氛围特效');
+  assert.equal(map.get('Queued for delivery to the agent'), '已排队，等待发送给智能体');
+  assert.equal(map.get('Delivered to agent'), '已送达智能体');
+  assert.equal(map.get('Rate call'), '为通话评分');
+  assert.equal(map.get('Pin Entire Project'), '置顶整个项目');
 
   assert.equal(translateDynamic('Your Plan: Ultra'), '当前套餐：Ultra');
   assert.equal(translateDynamic('Resets in 2h 30m'), '2 小时 30 分钟后重置');
@@ -401,6 +417,34 @@ test('dictionary integrity: pruned, deduplicated, and dynamic rules work', () =>
   );
   assert.equal(translateDynamic('Thinking for 12s…'), '正在思考 12 秒…');
   assert.equal(translateDynamic('Version 2.37.0'), '版本 2.37.0');
+  assert.equal(translateDynamic('Show 5 More'), '显示其余 5 项');
+  assert.equal(
+    translateDynamic('Context window about 72% full, compacted since the last response'),
+    '上下文窗口已用约 72%，自上次回复后已压缩'
+  );
+  assert.equal(translateDynamic('Context window 45% full'), '上下文窗口已用 45%');
+  assert.equal(translateDynamic('45% of the context window used'), '已使用 45% 的上下文窗口');
+  assert.equal(translateDynamic('Changes take effect after restarting Antigravity.'), '重启 Antigravity 后更改生效。');
+  assert.equal(translateDynamic('Saved Gemini API key ending in abcd'), '已保存尾号为 abcd 的 Gemini API 密钥');
+  assert.equal(translateDynamic('No cookies found for example.com in Chrome.'), '在 Chrome 中未找到 example.com 的 Cookie。');
+  assert.equal(translateDynamic('Could not import cookies for example.com.'), '无法导入 example.com 的 Cookie。');
+  assert.equal(translateDynamic('Use 1 banked reset?'), '使用 1 次配额重置券？');
+  assert.equal(
+    translateDynamic('You can upgrade to a higher Google AI Ultra plan to receive the highest rate limits.'),
+    '可升级至更高阶的 Google AI Ultra 套餐以获得最高速率额度。'
+  );
+  assert.equal(
+    translateDynamic('to use Gemini models at API pricing for chats in Antigravity.'),
+    '以按 API 价格在 Antigravity 中使用 Gemini 模型。'
+  );
+  assert.equal(translateDynamic('Select Sidebar Item 3'), '切换到侧栏第 3 项');
+  assert.equal(translateDynamic('Move to Group: Work'), '移动到分组：Work');
+  assert.equal(translateDynamic('2 tasks running'), '2 个任务运行中');
+  assert.equal(translateDynamic('4 pinned conversations'), '4 个置顶会话');
+  assert.equal(translateDynamic('last seen 5m ago'), '5 分钟前活跃');
+  assert.equal(translateDynamic('2 Help · 3 Side Questions'), '2 条帮助 · 3 个侧边对话');
+  assert.equal(translateDynamic('View 2 help items and 3 side questions'), '查看 2 条帮助和 3 个侧边对话');
+  assert.equal(translateDynamic('Version 2.38.0'), '版本 2.38.0');
 });
 
 test('settings store validates, persists atomically, and merges custom dictionary', () => {
@@ -685,6 +729,22 @@ test('DOM localizer translates UI, respects exclusions and aria-label, toggles E
     return { id, t };
   });
 
+  const excluded238Ids = [
+    'automation-command-text',
+    'workspace-trust-folder',
+    'live-browser-tab-address',
+    'dynamic-oauth-callback-uri',
+    'computer-confirmation-message'
+  ];
+  const excluded238Texts = excluded238Ids.map(id => {
+    const el = new MockElement('div');
+    el.setAttribute('data-testid', id);
+    const t = new MockText(id === 'live-browser-tab-address' ? 'Copy' : 'Settings');
+    el.appendChild(t);
+    doc.body.appendChild(el);
+    return { id, t };
+  });
+
   const lockedModelItem = new MockElement('div');
   lockedModelItem.setAttribute('data-testid', 'model-selector-plan-locked-item');
   const lockedModelNameSpan = new MockElement('span');
@@ -792,6 +852,9 @@ test('DOM localizer translates UI, respects exclusions and aria-label, toggles E
   }
   assert.equal(lockedModelNameTxt.nodeValue, 'Settings');
   assert.equal(lockedModelActionTxt.nodeValue, '升级以获取访问权限');
+  for (const { id, t } of excluded238Texts) {
+    assert.equal(t.nodeValue, id === 'live-browser-tab-address' ? 'Copy' : 'Settings', `2.38 excluded node untouched: ${id}`);
+  }
 
   // Floating pill mounted and toggles language + notifies host
   const pill = doc.body.childNodes.find(el => el.id === 'agy-i18n-floating-pill');
@@ -901,6 +964,12 @@ test('buildInjectionScript serializes self-contained translateDynamic and runs i
   const noSettingsLabel = new MockElement('span');
   const noSettingsTxt = new MockText('No settings match "foo"');
   noSettingsLabel.appendChild(noSettingsTxt);
+  const ctxUsageLabel = new MockElement('span');
+  const ctxUsageTxt = new MockText('Context window 45% full');
+  ctxUsageLabel.appendChild(ctxUsageTxt);
+  const bankedResetLabel = new MockElement('span');
+  const bankedResetTxt = new MockText('Use 1 banked reset?');
+  bankedResetLabel.appendChild(bankedResetTxt);
   doc.body.appendChild(label);
   doc.body.appendChild(comboLabel);
   doc.body.appendChild(actionLabel);
@@ -911,9 +980,11 @@ test('buildInjectionScript serializes self-contained translateDynamic and runs i
   doc.body.appendChild(permDownloadLabel);
   doc.body.appendChild(reactLabel);
   doc.body.appendChild(noSettingsLabel);
+  doc.body.appendChild(ctxUsageLabel);
+  doc.body.appendChild(bankedResetLabel);
 
   const script = buildInjectionScript({
-    version: '1.3.4',
+    version: '1.3.5',
     language: 'zh-CN',
     floatingButton: false,
     pairs: BUILTIN_PAIRS,
@@ -930,7 +1001,7 @@ test('buildInjectionScript serializes self-contained translateDynamic and runs i
     MutationObserver: MockMutationObserver,
     NodeFilter: { SHOW_ELEMENT: 1, SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2, FILTER_SKIP: 3 },
     __agyI18n: {
-      version: '1.3.4',
+      version: '1.3.5',
       dispose() {
         staleDisposed = true;
       }
@@ -966,6 +1037,8 @@ test('buildInjectionScript serializes self-contained translateDynamic and runs i
   assert.equal(permDownloadTxt.nodeValue, '是，本次允许从 example.com 下载');
   assert.equal(reactTxt.nodeValue, '使用 👍 回应');
   assert.equal(noSettingsTxt.nodeValue, '未找到与“foo”匹配的设置');
+  assert.equal(ctxUsageTxt.nodeValue, '上下文窗口已用 45%');
+  assert.equal(bankedResetTxt.nodeValue, '使用 1 次配额重置券？');
   ctx.__agyI18n.dispose();
   assert.equal(splitPrefix.nodeValue, 'Thought for ');
   assert.equal(splitDur.nodeValue, '5s');
@@ -975,6 +1048,8 @@ test('buildInjectionScript serializes self-contained translateDynamic and runs i
   assert.equal(permDownloadTxt.nodeValue, 'Yes, allow downloads from example.com for this run');
   assert.equal(reactTxt.nodeValue, 'React with 👍');
   assert.equal(noSettingsTxt.nodeValue, 'No settings match "foo"');
+  assert.equal(ctxUsageTxt.nodeValue, 'Context window 45% full');
+  assert.equal(bankedResetTxt.nodeValue, 'Use 1 banked reset?');
 });
 
 test('Web UI HTTP server handles auth, language toggle, validation, and dictionary reload', async () => {
@@ -998,7 +1073,7 @@ test('Web UI HTTP server handles auth, language toggle, validation, and dictiona
     port: 0,
     allowEphemeral: true,
     token: 'secret-token',
-    version: '1.3.4',
+    version: '1.3.5',
     getStatus: buildSnapshot,
     onSetSettings: async patch => {
       if (patch.language && !['zh-CN', 'en'].includes(patch.language)) {

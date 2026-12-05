@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.3.5] - 2026-12-05
+
+### Added
+- **适配 Antigravity Desktop 2.38.0 全新模块与动态句式**：
+  - 在 [lib/dictionary.mjs](lib/dictionary.mjs) `EXTRA_PAIRS` 新增 **149 条** 2.38.0 新增功能与原生菜单词条（覆盖自带 Gemini API Key `API Keys`、配额重置券 `Banked Resets`、工作区信任受限模式 `Restricted Mode`、电脑操控应用权限与敏感操作确认、实时浏览器 `Live browser` 与 Chrome 配置导入、已批准网站 `Approved Sites` / `Site Access`、定时任务会话模式、录屏隐藏姓名邮箱、上下文配额指示器、语音通话反馈、技能替换、消息送达状态、节日雪花彩蛋及侧栏菜单等），内置词典 `BUILTIN_PAIRS` 去重后总计 **3,632 条**。
+  - 在 `translateDynamic` 升级 `Show N [Mm]ore` 大小写兼容，并新增 **20 条**动态规则（覆盖上下文百分比提示、API Key 重启/尾号提示、Chrome Cookie 导入结果、`Use N banked reset(s)?`、套餐升级与 API 计费提示、`Select Sidebar Item N`、`Move to Group: <name>`、`N tasks running`、`N pinned conversations`、`last seen ... ago`、`N Help · N Side Questions` 等）。
+
+### Fixed
+- **加固 2.38.0 防误伤保护与查表缓存**：
+  - 在 [lib/i18n-client.js](lib/i18n-client.js) `ATTR_EXCLUDED_ITEMS` 补充 `automation-command-text`、`workspace-trust-folder`、`live-browser-tab-address`、`dynamic-oauth-callback-uri`、`computer-confirmation-message` 5 个排除项，防止误翻命令文本、本地文件夹路径、浏览器地址、OAuth 回调地址与原始请求正文。
+  - 为 `translateExactOrDynamic` 新增上限 2,048 条的有界查表缓存（在 `updatePairs` 与 `dispose` 时自动清空），提升长设置页渲染性能并保持自定义词典热更新一致性。
+
 ## [1.3.4] - 2026-12-02
 
 ### Added
