@@ -190,7 +190,9 @@ function createDomMock() {
       this.disconnected = false;
       observerInstance = this;
     }
-    observe() {}
+    observe() {
+      this.disconnected = false;
+    }
     disconnect() {
       this.disconnected = true;
     }
@@ -333,6 +335,22 @@ test('dictionary integrity: pruned, deduplicated, and dynamic rules work', () =>
   assert.equal(map.get('Delivered to agent'), '已送达智能体');
   assert.equal(map.get('Rate call'), '为通话评分');
   assert.equal(map.get('Pin Entire Project'), '置顶整个项目');
+  assert.equal(map.get('Snooze'), '稍后提醒');
+  assert.equal(map.get('Snoozed'), '已暂缓');
+  assert.equal(map.get('Wake now'), '立即唤醒');
+  assert.equal(map.get('Guided model selection'), '引导式模型选择');
+  assert.equal(map.get('Your MCP servers'), '你的 MCP 服务器');
+  assert.equal(map.get('Use enterprise SSO'), '使用企业 SSO');
+  assert.equal(map.get('Select plan'), '选择套餐');
+  assert.equal(map.get('Computer Use'), '电脑操控');
+  assert.equal(map.get('Starting computer view…'), '正在启动电脑实时画面…');
+  assert.equal(map.get('Agent emotes'), '智能体表情动画');
+  assert.equal(map.get('Copy message link'), '复制消息链接');
+  assert.equal(map.get('Quote in reply'), '引用并回复');
+  assert.equal(map.get('Create new thread instead'), '改为新建话题');
+  assert.equal(map.get('Original conversation was deleted'), '原始对话已被删除');
+  assert.equal(map.get('Create a token'), '创建 Token');
+  assert.equal(map.get('Build me a web app'), '帮我构建一个 Web 应用');
 
   assert.equal(translateDynamic('Your Plan: Ultra'), '当前套餐：Ultra');
   assert.equal(translateDynamic('Resets in 2h 30m'), '2 小时 30 分钟后重置');
@@ -466,6 +484,19 @@ test('dictionary integrity: pruned, deduplicated, and dynamic rules work', () =>
   assert.equal(translateDynamic('2 Help · 3 Side Questions'), '2 条帮助 · 3 个侧边对话');
   assert.equal(translateDynamic('View 2 help items and 3 side questions'), '查看 2 条帮助和 3 个侧边对话');
   assert.equal(translateDynamic('Version 2.38.0'), '版本 2.38.0');
+  assert.equal(translateDynamic('Changes take effect after relaunching Antigravity.'), '重新启动 Antigravity 后更改生效。');
+  assert.equal(translateDynamic('Failed to relaunch Antigravity. Please relaunch manually.'), '无法重新启动 Antigravity，请手动重启。');
+  assert.equal(translateDynamic('3 new'), '3 个新增');
+  assert.equal(translateDynamic('1 new agent available'), '有 1 个新增智能体可用');
+  assert.equal(translateDynamic('2 new agents available'), '有 2 个新增智能体可用');
+  assert.equal(translateDynamic('4 new team agents available'), '有 4 个新增团队智能体可用');
+  assert.equal(translateDynamic('1 earlier update'), '1 条较早状态更新');
+  assert.equal(translateDynamic('3 earlier updates'), '3 条较早状态更新');
+  assert.equal(translateDynamic('5 status updates'), '5 条状态更新');
+  assert.equal(translateDynamic('Collapse 5 status updates'), '收起 5 条状态更新');
+  assert.equal(translateDynamic('Expand 1 earlier update'), '展开 1 条较早状态更新');
+  assert.equal(translateDynamic('Expand 5 status updates'), '展开 5 条状态更新');
+  assert.equal(translateDynamic('Version 2.39.0'), '版本 2.39.0');
 });
 
 test('settings store validates, persists atomically, and merges custom dictionary', () => {
@@ -770,6 +801,24 @@ test('DOM localizer translates UI, respects exclusions and aria-label, toggles E
     return { id, t };
   });
 
+  const excluded239Ids = [
+    'session-status-single',
+    'session-status-group-list',
+    'session-status-latest',
+    'computer-live-window-tab',
+    'topic-feed-thread-summary',
+    'agent-remote-session-attachment-file',
+    'conversation-hover-card-machine-name'
+  ];
+  const excluded239Texts = excluded239Ids.map(id => {
+    const el = new MockElement('div');
+    el.setAttribute('data-testid', id);
+    const t = new MockText(id === 'computer-live-window-tab' ? 'Copy' : 'Settings');
+    el.appendChild(t);
+    doc.body.appendChild(el);
+    return { id, t };
+  });
+
   const lockedModelItem = new MockElement('div');
   lockedModelItem.setAttribute('data-testid', 'model-selector-plan-locked-item');
   const lockedModelNameSpan = new MockElement('span');
@@ -885,6 +934,9 @@ test('DOM localizer translates UI, respects exclusions and aria-label, toggles E
   for (const { id, t } of excluded238Texts) {
     assert.equal(t.nodeValue, id === 'live-browser-tab-address' ? 'Copy' : 'Settings', `2.38 excluded node untouched: ${id}`);
   }
+  for (const { id, t } of excluded239Texts) {
+    assert.equal(t.nodeValue, id === 'computer-live-window-tab' ? 'Copy' : 'Settings', `2.39 excluded node untouched: ${id}`);
+  }
 
   // Floating pill mounted and toggles language + notifies host
   const pill = doc.body.childNodes.find(el => el.id === 'agy-i18n-floating-pill');
@@ -892,6 +944,7 @@ test('DOM localizer translates UI, respects exclusions and aria-label, toggles E
   assert.equal(pill.getAttribute('data-agy-i18n-ui'), 'true');
   pill.dispatchEvent('click', {});
   assert.equal(context.__agyI18n.language, 'en');
+  assert.equal(getObserver().disconnected, true);
   assert.deepEqual(hostEvents, [{ type: 'setLanguage', language: 'en' }]);
   assert.equal(settingsText.nodeValue, '  Settings  ');
   assert.equal(exploredFilesText.nodeValue, 'Explored files');
@@ -920,6 +973,7 @@ test('DOM localizer translates UI, respects exclusions and aria-label, toggles E
 
   // Switch back to zh-CN and test MutationObserver + updatePairs
   context.__agyI18n.apply('zh-CN', true);
+  assert.equal(getObserver().disconnected, false);
   assert.equal(settingsText.nodeValue, '  设置  ');
   assert.equal(exploredFilesText.nodeValue, '已探索文件');
   assert.equal(analyzedVerbText.nodeValue, '已分析 ');
@@ -1012,6 +1066,12 @@ test('buildInjectionScript serializes self-contained translateDynamic and runs i
   const bankedResetLabel = new MockElement('span');
   const bankedResetTxt = new MockText('Use 1 banked reset?');
   bankedResetLabel.appendChild(bankedResetTxt);
+  const expandStatusLabel = new MockElement('span');
+  const expandStatusTxt = new MockText('Expand 5 status updates');
+  expandStatusLabel.appendChild(expandStatusTxt);
+  const teamAgentsLabel = new MockElement('span');
+  const teamAgentsTxt = new MockText('2 new team agents available');
+  teamAgentsLabel.appendChild(teamAgentsTxt);
   doc.body.appendChild(label);
   doc.body.appendChild(comboLabel);
   doc.body.appendChild(actionLabel);
@@ -1024,9 +1084,11 @@ test('buildInjectionScript serializes self-contained translateDynamic and runs i
   doc.body.appendChild(noSettingsLabel);
   doc.body.appendChild(ctxUsageLabel);
   doc.body.appendChild(bankedResetLabel);
+  doc.body.appendChild(expandStatusLabel);
+  doc.body.appendChild(teamAgentsLabel);
 
   const script = buildInjectionScript({
-    version: '1.3.5',
+    version: '1.6.1',
     language: 'zh-CN',
     floatingButton: false,
     pairs: BUILTIN_PAIRS,
@@ -1043,7 +1105,7 @@ test('buildInjectionScript serializes self-contained translateDynamic and runs i
     MutationObserver: MockMutationObserver,
     NodeFilter: { SHOW_ELEMENT: 1, SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2, FILTER_SKIP: 3 },
     __agyI18n: {
-      version: '1.3.5',
+      version: '1.6.1',
       dispose() {
         staleDisposed = true;
       }
@@ -1081,6 +1143,8 @@ test('buildInjectionScript serializes self-contained translateDynamic and runs i
   assert.equal(noSettingsTxt.nodeValue, '未找到与“foo”匹配的设置');
   assert.equal(ctxUsageTxt.nodeValue, '上下文窗口已用 45%');
   assert.equal(bankedResetTxt.nodeValue, '使用 1 次配额重置券？');
+  assert.equal(expandStatusTxt.nodeValue, '展开 5 条状态更新');
+  assert.equal(teamAgentsTxt.nodeValue, '有 2 个新增团队智能体可用');
   ctx.__agyI18n.dispose();
   assert.equal(splitPrefix.nodeValue, 'Thought for ');
   assert.equal(splitDur.nodeValue, '5s');
@@ -1092,6 +1156,8 @@ test('buildInjectionScript serializes self-contained translateDynamic and runs i
   assert.equal(noSettingsTxt.nodeValue, 'No settings match "foo"');
   assert.equal(ctxUsageTxt.nodeValue, 'Context window 45% full');
   assert.equal(bankedResetTxt.nodeValue, 'Use 1 banked reset?');
+  assert.equal(expandStatusTxt.nodeValue, 'Expand 5 status updates');
+  assert.equal(teamAgentsTxt.nodeValue, '2 new team agents available');
 });
 
 test('Web UI HTTP server handles auth, language toggle, validation, and dictionary reload', async () => {
@@ -1115,7 +1181,7 @@ test('Web UI HTTP server handles auth, language toggle, validation, and dictiona
     port: 0,
     allowEphemeral: true,
     token: 'secret-token',
-    version: '1.3.5',
+    version: '1.6.1',
     getStatus: buildSnapshot,
     onSetSettings: async patch => {
       if (patch.language && !['zh-CN', 'en'].includes(patch.language)) {
@@ -1324,6 +1390,8 @@ test('createDynamicTranslator builds independent self-contained translators', ()
   assert.equal(fn('· 4 steps'), '· 4 步');
   assert.equal(fn('+12 more'), '还有 12 项');
   assert.equal(fn('Version 2.38.0'), '版本 2.38.0');
+  assert.equal(fn('Version 2.39.0'), '版本 2.39.0');
+  assert.equal(fn('Expand 5 status updates'), '展开 5 条状态更新');
   assert.equal(fn('Running server.mjs'), '正在运行 server.mjs');
   assert.equal(fn('Explored 2 files, 1 search'), '已探索 2 个文件、1 次搜索');
   assert.equal(fn('Claude Opus 4.5 High'), 'Claude Opus 4.5 高');

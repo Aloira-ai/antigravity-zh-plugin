@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.6.1] - 2026-12-09
+
+### Added
+- **适配 Antigravity Desktop 2.39.0 新增界面词条**：[lib/community-pairs.json](lib/community-pairs.json) 同步 82 条精选 MIT 社区词条（累计 1,882 条），[lib/extra-pairs.json](lib/extra-pairs.json) 新增 66 条 2.39.0 原生补充词条（涵盖会话暂缓 Snooze、引导式模型选择、远程 MCP 服务器、套餐选择、Computer Use、消息引用与话题路由、新版启动页建议等，累计 976 条），`BUILTIN_PAIRS` 去重后总计 **3,778 条**。
+- **新增 10 条 2.39.0 动态句式规则**：[lib/dictionary.mjs](lib/dictionary.mjs) 的 `createDynamicTranslator()` 新增重新启动生效/失败提示、`N new`、`N new agents/team agents available`、`N earlier/status updates` 及折叠/展开状态更新等动态规则。
+
+### Changed
+- **英文模式自动暂停 `MutationObserver`**：[lib/i18n-client.js](lib/i18n-client.js) 新增 `syncObserver()`，切换为 `English` 时自动 `disconnect()` 停止监听，切回 `简体中文` 时自动恢复，降低英文模式下的前端观察开销。
+
+### Fixed
+- **新增 21 个 2.38–2.39 防误伤 DOM 排除选择器**：[lib/i18n-client.js](lib/i18n-client.js) 补充 `session-status-single` / `session-status-group-list` / `session-status-latest`、`computer-live-window-tab`、`topic-feed-thread-*`、`topic-route-*`、`live-browser-tab`、`agent-remote-session-attachment-file`、`conversation-hover-card-machine-name` 等动态内容区保护（同时保留旧版 `session-live-*` 向后兼容）。
+
 ## [1.6.0] - 2026-12-05
 
 ### Added

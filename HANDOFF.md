@@ -26,7 +26,7 @@
 
 ## 2. 当前进度与本机环境
 
-- **插件版本**：`1.6.0`（`plugin.json` `name: "agy-zh"`、`displayName: "Antigravity 界面汉化"` / `package.json`）
+- **插件版本**：`1.6.1`（`plugin.json` `name: "agy-zh"`、`displayName: "Antigravity 界面汉化"` / `package.json`）
 - **源码工作区**：本地开发目录（GitHub 仓库为 `Aloira-ai/antigravity-zh-plugin`）
 - **已安装插件目录**：`~/.gemini/config/plugins/agy-zh`（Windows 为 `%USERPROFILE%\.gemini\config\plugins\agy-zh`）
 - **用户设置与自定义词典目录**：`~/.gemini/antigravity/plugin_data/agy-zh/`（Windows 为 `%USERPROFILE%\.gemini\antigravity\plugin_data\agy-zh\`；安装脚本会自动从旧版 `agy-i18n` 非破坏式迁移）
@@ -39,7 +39,7 @@
     ```
   - `install.ps1` / `uninstall.ps1` 与 `install.sh` / `uninstall.sh` 会自动优先查找 `node`，找不到时回退到 Antigravity 内置 Node。
 - **当前词典与测试状态**：
-  - `BUILTIN_PAIRS` 共 **3,630 条**（958 条裁剪后的 `agy-powertools` MIT 词条 + 872 条 Antigravity 2.0–2.38 原生补充词条 + 1,800 条精选 `zhangsubo/antigravity-chinese-patch` MIT 词条，已去重）；
+  - `BUILTIN_PAIRS` 共 **3,778 条**（958 条裁剪后的 `agy-powertools` MIT 词条 + 938 条 Antigravity 2.0–2.39 原生补充词条 + 1,882 条精选 `zhangsubo/antigravity-chinese-patch` MIT 词条，已去重）；
   - 动态句式 `translateDynamic` 覆盖套餐/积分/额度重置/欢迎问候/工具与文件数/相对时间（`... ago`）/思考与工作耗时（`Thought for ...`、`Worked for ...`、`Working for ...`、`Running for ...`）/执行步骤树汇总与单节点动作文件（`Explored 2 files, 1 search`、`Analyzed ...` 等）/权限与 SSH/计数单位/版本号等；
   - 单元测试 `tests/i18n.test.mjs` + `tests/cdp-host.test.mjs` 共 **25/25 全部通过**。
 
@@ -73,9 +73,9 @@ antigravity-zh-plugin/
 │   ├── paths.mjs              # 跨平台路径解析、DevToolsActivePort 查找、只读启动与快捷方式命令生成
 │   ├── settings.mjs           # 原子写入 settings.json 与增删改/解析/监听 custom-dictionary.json
 │   ├── base-pairs.json        # 裁剪后的 agy-powertools MIT 基础词条（958条）
-│   ├── extra-pairs.json       # Antigravity 2.0–2.38 原生补充词条（910条）
-│   ├── community-pairs.json   # 精选社区 Antigravity Desktop 补充词条（1800条，MIT）
-│   ├── dictionary.mjs         # 加载 base + extra + community JSON -> BUILTIN_PAIRS (3630条)、createDynamicTranslator、mergeDictionaryPairs
+│   ├── extra-pairs.json       # Antigravity 2.0–2.39 原生补充词条（976条）
+│   ├── community-pairs.json   # 精选社区 Antigravity Desktop 补充词条（1882条，MIT）
+│   ├── dictionary.mjs         # 加载 base + extra + community JSON -> BUILTIN_PAIRS (3778条)、createDynamicTranslator、mergeDictionaryPairs
 │   ├── i18n-client.js         # 注入浏览器的纯 DOM 汉化脚本（双层词典、WeakMap 排除缓存、多文本节点合并、localStorage 同步、漏跳租约自清理、可选悬浮胶囊与漏翻采集）
 │   ├── cdp-host.mjs           # 轮询 DevToolsActivePort 与续期租约、注入 Hub/Swarm、设置与自定义词典差量推送、漏翻聚合与诊断探针、__agyI18nHost 绑定
 │   └── web-ui.mjs             # 127.0.0.1 Sidecar Aux Pane HTTP + SSE 服务（/preload.js、/api/events、/api/missing、/api/diagnostics 与可视化词典编辑）
