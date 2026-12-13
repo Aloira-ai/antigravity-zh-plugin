@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.6.2] - 2026-12-13
+
+### Fixed
+- **兼容 Antigravity Desktop 2.40.0 本地 HTTP 回环 Hub 窗口**：
+  - [lib/cdp-host.mjs](lib/cdp-host.mjs) 新增 `isLoopbackPage()`，使 `isHubTarget()` 与已附着窗口保持过滤同时支持 `http://127.0.0.1` / `localhost` / `[::1]` 与原有 `https://` 窗口（保留 `isLoopbackHttpsPage()` 向后兼容）。
+  - 对 `http:` 根路径 `/` 仅在标题为空或裸主机/URL 时放行，并将 `attachHub()` 探针收紧为：在非 `https:` 页面上必须存在 `electronNative`、`sshRemote` 或 `createFileRoute` 桥接对象，避免误附着内置浏览器中打开的本地开发服务。
+- **新增 6 个 2.40.0 防误伤 DOM 排除选择器**：[lib/i18n-client.js](lib/i18n-client.js) 补充 `mobile-deployment-name`、`computer-subagent-label`、`queued-message-drag-overlay`、`sidebar-agent-drag-overlay`、`plugins-nav-show-item`、`project-invites-error` 排除保护。
+
+### Added
+- **适配 Antigravity Desktop 2.40.0 新增界面词条与动态句式**：[lib/extra-pairs.json](lib/extra-pairs.json) 新增 58 条 2.40.0 词条（涵盖内置浏览器静音、回到顶部、管理员禁用策略、配额重置券金库、插件跨端同步、项目邀请与电脑实时查看等，累计 1,034 条，`BUILTIN_PAIRS` 去重总计 **3,836 条**）；[lib/dictionary.mjs](lib/dictionary.mjs) 的 `createDynamicTranslator()` 新增内嵌过慢切换工作区提示、拒绝项目邀请与 `@` 邀请人动态句式。
+
 ## [1.6.1] - 2026-12-09
 
 ### Added

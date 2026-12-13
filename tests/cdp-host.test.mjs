@@ -70,9 +70,16 @@ test('target matchers identify hub pages and swarm iframes accurately', () => {
   assert.equal(isHubTarget({ type: 'page', url: 'https://127.0.0.1:8443/sidecars/triggers/t1', title: 'Triggers' }), true);
   assert.equal(isHubTarget({ type: 'page', url: 'https://127.0.0.1:8443/feeds', title: 'Feeds' }), true);
   assert.equal(isHubTarget({ type: 'page', url: 'https://127.0.0.1:8443/forked/a/b', title: 'Forked' }), true);
-  assert.equal(isHubTarget({ type: 'page', url: 'http://127.0.0.1:8443/settings-standalone', title: 'Settings' }), false);
+  assert.equal(isHubTarget({ type: 'page', url: 'http://127.0.0.1:8443/settings-standalone', title: 'Settings' }), true);
+  assert.equal(isHubTarget({ type: 'page', url: 'http://127.0.0.1:62929/c/abc123', title: 'Antigravity' }), true);
+  assert.equal(isHubTarget({ type: 'page', url: 'http://127.0.0.1:62929/battle/b1', title: 'Battle' }), true);
+  assert.equal(isHubTarget({ type: 'page', url: 'http://127.0.0.1:62929/', title: 'Antigravity' }), true);
+  assert.equal(isHubTarget({ type: 'page', url: 'http://127.0.0.1:62929/', title: '' }), true);
+  assert.equal(isHubTarget({ type: 'page', url: 'http://127.0.0.1:62929/', title: '127.0.0.1:62929' }), true);
   assert.equal(isHubTarget({ type: 'page', url: 'https://example.com/settings', title: 'Settings' }), false);
+  assert.equal(isHubTarget({ type: 'page', url: 'http://example.com/settings-standalone', title: 'Settings' }), false);
   assert.equal(isHubTarget({ type: 'page', url: 'http://127.0.0.1:3000/', title: 'Other' }), false);
+  assert.equal(isHubTarget({ type: 'page', url: 'http://127.0.0.1:3000/dashboard', title: 'My App' }), false);
   assert.equal(isHubTarget({ type: 'page', url: 'https://example.com/', title: 'Antigravity' }), false);
   assert.equal(isSwarmTarget({ type: 'iframe', url: 'plugin://swarm--swarm_board-1/index.html' }), true);
   assert.equal(isSwarmTarget({ type: 'page', url: 'plugin://swarm--swarm_board-1/index.html' }), false);
@@ -697,6 +704,81 @@ test('CDP host configures lease heartbeats on boot script and renews lease durin
     await host.checkNow();
     assert.ok(hubClient.calls.some(c => c.method === 'Runtime.evaluate' && String(c.params.expression).includes('renewLease?.()')));
     assert.ok(swarmClient.calls.some(c => c.method === 'Runtime.evaluate' && String(c.params.expression).includes('renewLease?.()')));
+
+    await host.stop();
+  } finally {
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+test('CDP host attaches to Antigravity 2.40+ http loopback hub targets and preserves session across navigation', async () => {
+  const tempDir = mkdtempSync(join(tmpdir(), 'agy-i18n-http-hub-'));
+  try {
+    const portFile = join(tempDir, 'DevToolsActivePort');
+    writeFileSync(portFile, '62926\n/devtools/browser/test-http\n', 'utf8');
+    const settings = createSettingsStore(join(tempDir, 'data'));
+
+    let targets = [
+      {
+        id: 'hub-http',
+        type: 'page',
+        url: 'http://127.0.0.1:62929/c/conv-240',
+        title: 'conv - Antigravity',
+        webSocketDebuggerUrl: 'ws://127.0.0.1:62926/devtools/page/hub-http'
+      },
+      {
+        id: 'dev-server',
+        type: 'page',
+        url: 'http://127.0.0.1:3000/',
+        title: '',
+        webSocketDebuggerUrl: 'ws://127.0.0.1:62926/devtools/page/dev-server'
+      }
+    ];
+
+    const hubClient = createMockCdpClient('hub-http', { frameId: 'main-frame-240', isHub: true });
+    const nonHubClient = createMockCdpClient('dev-server', { frameId: 'frame-dev', isHub: false });
+
+    const clientsByUrl = new Map([
+      [targets[0].webSocketDebuggerUrl, hubClient],
+      [targets[1].webSocketDebuggerUrl, nonHubClient]
+    ]);
+
+    const host = startCdpHost({
+      version: '1.6.2',
+      settings,
+      getPairs: () => BUILTIN_PAIRS.slice(0, 5),
+      getCustomPairs: () => [],
+      portFile,
+      pollIntervalMs: 0,
+      connect: async url => clientsByUrl.get(url),
+      fetcher: async () => ({
+        ok: true,
+        status: 200,
+        json: async () => targets
+      })
+    });
+
+    await host.ready;
+    assert.equal(host.status().connected, true);
+    assert.equal(host.status().hubCount, 1);
+    assert.equal(nonHubClient.closed, true);
+    assert.ok(hubClient.calls.some(c => c.method === 'Page.addScriptToEvaluateOnNewDocument'));
+
+    // Same-origin navigation to an unlisted route keeps attachment and skips re-attaching cached dev server
+    targets = [
+      {
+        id: 'hub-http',
+        type: 'page',
+        url: 'http://127.0.0.1:62929/unknown-route',
+        title: 'New View',
+        webSocketDebuggerUrl: 'ws://127.0.0.1:62926/devtools/page/hub-http'
+      },
+      targets[1]
+    ];
+    const devCallsBefore = nonHubClient.calls.length;
+    await host.checkNow();
+    assert.equal(host.status().hubCount, 1);
+    assert.equal(nonHubClient.calls.length, devCallsBefore);
 
     await host.stop();
   } finally {

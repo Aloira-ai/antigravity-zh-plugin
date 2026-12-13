@@ -351,6 +351,19 @@ test('dictionary integrity: pruned, deduplicated, and dynamic rules work', () =>
   assert.equal(map.get('Original conversation was deleted'), '原始对话已被删除');
   assert.equal(map.get('Create a token'), '创建 Token');
   assert.equal(map.get('Build me a web app'), '帮我构建一个 Web 应用');
+  assert.equal(map.get('Mute tab'), '静音标签页');
+  assert.equal(map.get('Unmute tab'), '取消标签页静音');
+  assert.equal(map.get('Scroll to Top'), '回到顶部');
+  assert.equal(map.get('Banked resets vault'), '配额重置券金库');
+  assert.equal(map.get('Use reset'), '使用重置券');
+  assert.equal(map.get('Watch live'), '实时查看');
+  assert.equal(map.get('Take control'), '接管控制');
+  assert.equal(map.get('Open the Swarm UI'), '打开 Swarm 界面');
+  assert.equal(
+    map.get('Installed plugins sync across your desktop and remote sessions.'),
+    '已安装的插件会在桌面端与远程会话间自动同步。'
+  );
+  assert.equal(map.get('Browser is disabled by administrator'), '管理员已禁用内置浏览器');
 
   assert.equal(translateDynamic('Your Plan: Ultra'), '当前套餐：Ultra');
   assert.equal(translateDynamic('Resets in 2h 30m'), '2 小时 30 分钟后重置');
@@ -497,6 +510,13 @@ test('dictionary integrity: pruned, deduplicated, and dynamic rules work', () =>
   assert.equal(translateDynamic('Expand 1 earlier update'), '展开 1 条较早状态更新');
   assert.equal(translateDynamic('Expand 5 status updates'), '展开 5 条状态更新');
   assert.equal(translateDynamic('Version 2.39.0'), '版本 2.39.0');
+  assert.equal(
+    translateDynamic('Blocked or slow to embed. Open it in Chrome.'),
+    '无法内嵌或加载过慢，请在 Chrome 中打开。'
+  );
+  assert.equal(translateDynamic('Decline invitation to Alpha'), '拒绝加入 Alpha 的邀请');
+  assert.equal(translateDynamic('Invited by @alice'), '由 @alice 邀请');
+  assert.equal(translateDynamic('Version 2.40.0'), '版本 2.40.0');
 });
 
 test('settings store validates, persists atomically, and merges custom dictionary', () => {
@@ -819,6 +839,22 @@ test('DOM localizer translates UI, respects exclusions and aria-label, toggles E
     return { id, t };
   });
 
+  const excluded240Ids = [
+    'mobile-deployment-name',
+    'computer-subagent-label',
+    'queued-message-drag-overlay',
+    'plugins-nav-show-item',
+    'project-invites-error'
+  ];
+  const excluded240Texts = excluded240Ids.map(id => {
+    const el = new MockElement('div');
+    el.setAttribute('data-testid', id);
+    const t = new MockText(id === 'computer-subagent-label' ? 'Copy' : 'Settings');
+    el.appendChild(t);
+    doc.body.appendChild(el);
+    return { id, t };
+  });
+
   const lockedModelItem = new MockElement('div');
   lockedModelItem.setAttribute('data-testid', 'model-selector-plan-locked-item');
   const lockedModelNameSpan = new MockElement('span');
@@ -936,6 +972,9 @@ test('DOM localizer translates UI, respects exclusions and aria-label, toggles E
   }
   for (const { id, t } of excluded239Texts) {
     assert.equal(t.nodeValue, id === 'computer-live-window-tab' ? 'Copy' : 'Settings', `2.39 excluded node untouched: ${id}`);
+  }
+  for (const { id, t } of excluded240Texts) {
+    assert.equal(t.nodeValue, id === 'computer-subagent-label' ? 'Copy' : 'Settings', `2.40 excluded node untouched: ${id}`);
   }
 
   // Floating pill mounted and toggles language + notifies host
@@ -1072,6 +1111,9 @@ test('buildInjectionScript serializes self-contained translateDynamic and runs i
   const teamAgentsLabel = new MockElement('span');
   const teamAgentsTxt = new MockText('2 new team agents available');
   teamAgentsLabel.appendChild(teamAgentsTxt);
+  const invitedByLabel = new MockElement('span');
+  const invitedByTxt = new MockText('Invited by @alice');
+  invitedByLabel.appendChild(invitedByTxt);
   doc.body.appendChild(label);
   doc.body.appendChild(comboLabel);
   doc.body.appendChild(actionLabel);
@@ -1086,9 +1128,10 @@ test('buildInjectionScript serializes self-contained translateDynamic and runs i
   doc.body.appendChild(bankedResetLabel);
   doc.body.appendChild(expandStatusLabel);
   doc.body.appendChild(teamAgentsLabel);
+  doc.body.appendChild(invitedByLabel);
 
   const script = buildInjectionScript({
-    version: '1.6.1',
+    version: '1.6.2',
     language: 'zh-CN',
     floatingButton: false,
     pairs: BUILTIN_PAIRS,
@@ -1105,7 +1148,7 @@ test('buildInjectionScript serializes self-contained translateDynamic and runs i
     MutationObserver: MockMutationObserver,
     NodeFilter: { SHOW_ELEMENT: 1, SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2, FILTER_SKIP: 3 },
     __agyI18n: {
-      version: '1.6.1',
+      version: '1.6.2',
       dispose() {
         staleDisposed = true;
       }
@@ -1145,6 +1188,7 @@ test('buildInjectionScript serializes self-contained translateDynamic and runs i
   assert.equal(bankedResetTxt.nodeValue, '使用 1 次配额重置券？');
   assert.equal(expandStatusTxt.nodeValue, '展开 5 条状态更新');
   assert.equal(teamAgentsTxt.nodeValue, '有 2 个新增团队智能体可用');
+  assert.equal(invitedByTxt.nodeValue, '由 @alice 邀请');
   ctx.__agyI18n.dispose();
   assert.equal(splitPrefix.nodeValue, 'Thought for ');
   assert.equal(splitDur.nodeValue, '5s');
@@ -1158,6 +1202,7 @@ test('buildInjectionScript serializes self-contained translateDynamic and runs i
   assert.equal(bankedResetTxt.nodeValue, 'Use 1 banked reset?');
   assert.equal(expandStatusTxt.nodeValue, 'Expand 5 status updates');
   assert.equal(teamAgentsTxt.nodeValue, '2 new team agents available');
+  assert.equal(invitedByTxt.nodeValue, 'Invited by @alice');
 });
 
 test('Web UI HTTP server handles auth, language toggle, validation, and dictionary reload', async () => {
@@ -1181,7 +1226,7 @@ test('Web UI HTTP server handles auth, language toggle, validation, and dictiona
     port: 0,
     allowEphemeral: true,
     token: 'secret-token',
-    version: '1.6.1',
+    version: '1.6.2',
     getStatus: buildSnapshot,
     onSetSettings: async patch => {
       if (patch.language && !['zh-CN', 'en'].includes(patch.language)) {
@@ -1391,6 +1436,7 @@ test('createDynamicTranslator builds independent self-contained translators', ()
   assert.equal(fn('+12 more'), '还有 12 项');
   assert.equal(fn('Version 2.38.0'), '版本 2.38.0');
   assert.equal(fn('Version 2.39.0'), '版本 2.39.0');
+  assert.equal(fn('Version 2.40.0'), '版本 2.40.0');
   assert.equal(fn('Expand 5 status updates'), '展开 5 条状态更新');
   assert.equal(fn('Running server.mjs'), '正在运行 server.mjs');
   assert.equal(fn('Explored 2 files, 1 search'), '已探索 2 个文件、1 次搜索');
