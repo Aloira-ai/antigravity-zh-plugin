@@ -364,6 +364,21 @@ test('dictionary integrity: pruned, deduplicated, and dynamic rules work', () =>
     '已安装的插件会在桌面端与远程会话间自动同步。'
   );
   assert.equal(map.get('Browser is disabled by administrator'), '管理员已禁用内置浏览器');
+  assert.equal(map.get('Scroll to Bottom'), '回到底部');
+  assert.equal(map.get('Collapse Plugins'), '折叠插件');
+  assert.equal(map.get('Expand Plugins'), '展开插件');
+  assert.equal(map.get('Refresh plan and quota'), '刷新套餐与配额');
+  assert.equal(map.get('Refresh models'), '刷新模型');
+  assert.equal(map.get('Migrate your stuff?'), '迁移你的配置与数据？');
+  assert.equal(map.get('Import to Antigravity'), '导入到 Antigravity');
+  assert.equal(map.get('Expand table'), '展开表格');
+  assert.equal(map.get('Copy as Markdown'), '复制为 Markdown');
+  assert.equal(map.get('Exit split'), '退出分屏');
+  assert.equal(map.get('Add a page element to chat'), '将页面元素添加到对话');
+  assert.equal(map.get('Too many files to upload'), '上传文件数量过多');
+  assert.equal(map.get('Use Google Drive for large uploads'), '大文件上传请使用 Google Drive');
+  assert.equal(map.get('Blocked by Organization Policy'), '已被组织策略阻止');
+  assert.equal(map.get('Review hooks before installing'), '安装前审阅钩子（Hooks）');
 
   assert.equal(translateDynamic('Your Plan: Ultra'), '当前套餐：Ultra');
   assert.equal(translateDynamic('Resets in 2h 30m'), '2 小时 30 分钟后重置');
@@ -517,6 +532,62 @@ test('dictionary integrity: pruned, deduplicated, and dynamic rules work', () =>
   assert.equal(translateDynamic('Decline invitation to Alpha'), '拒绝加入 Alpha 的邀请');
   assert.equal(translateDynamic('Invited by @alice'), '由 @alice 邀请');
   assert.equal(translateDynamic('Version 2.40.0'), '版本 2.40.0');
+  assert.equal(translateDynamic('Scroll to Bottom (3 unread)'), '回到底部（3 条未读）');
+  assert.equal(translateDynamic('You can attach up to 10 files per message.'), '每条消息最多可附加 10 个文件。');
+  assert.equal(translateDynamic('This file exceeds the 25 MB upload limit.'), '此文件超出了 25 MB 的上传大小限制。');
+  assert.equal(
+    translateDynamic("Combined attachments can't exceed 50 MB per message."),
+    '每条消息的附件总大小不能超过 50 MB。'
+  );
+  assert.equal(
+    translateDynamic('The folder "src" exceeds the 1,000 files upload limit.'),
+    '文件夹“src”超出了 1,000 个文件的上传数量限制。'
+  );
+  assert.equal(
+    translateDynamic('The folder "src" exceeds the 100 MB upload limit.'),
+    '文件夹“src”超出了 100 MB 的上传大小限制。'
+  );
+  assert.equal(
+    translateDynamic('The folder "a/b" is nested deeper than 5 levels.'),
+    '文件夹“a/b”的嵌套深度超过了 5 层。'
+  );
+  assert.equal(
+    translateDynamic('Direct upload limits: up to 10 files and 50 MB per message, or 1,000 files per folder.'),
+    '直接上传限制：每条消息最多 10 个文件且总计不超过 50 MB，或单个文件夹最多 1,000 个文件。'
+  );
+  assert.equal(translateDynamic('2 invites'), '2 条邀请');
+  assert.equal(translateDynamic('3 agent invitations'), '3 条智能体邀请');
+  assert.equal(translateDynamic('1 project invitation'), '1 条项目邀请');
+  assert.equal(translateDynamic('Invited by Alice'), '由 Alice 邀请');
+  assert.equal(translateDynamic('Proceed with implementation plan and 2 comments'), '附带 2 条评论继续执行实施计划');
+  assert.equal(translateDynamic('Review 4 comments'), '审阅 4 条评论');
+  assert.equal(translateDynamic('3 items selected'), '已选 3 项');
+  assert.equal(translateDynamic('Imported 5 items into Antigravity.'), '已将 5 项导入 Antigravity。');
+  assert.equal(translateDynamic('2 rule items from selected apps'), '来自所选应用的 2 条规则');
+  assert.equal(translateDynamic('7 recent local sessions from the last 30 days'), '最近 30 天内的 7 个本地会话');
+  assert.equal(
+    translateDynamic('2 chats were already imported and were skipped.'),
+    '已跳过 2 个先前已导入的对话。'
+  );
+  assert.equal(
+    translateDynamic(
+      'You have 2 conversations in progress. Updating will interrupt them, and they will automatically resume once the update completes.'
+    ),
+    '当前有 2 个进行中的对话。更新将暂时中断对话，并在更新完成后自动恢复。'
+  );
+  assert.equal(
+    translateDynamic(
+      "You have 2 conversations in progress. Updating will cancel them and you'll need to manually restart them."
+    ),
+    '当前有 2 个进行中的对话。更新将取消对话，之后需要手动重新启动。'
+  );
+  assert.equal(translateDynamic('Preparing tool calls (3)'), '正在准备工具调用（3）');
+  assert.equal(translateDynamic('GitHub blocked by organization policy'), 'GitHub 已被组织策略阻止');
+  assert.equal(translateDynamic('Plugins environment: dev-box (Offline)'), '插件环境：dev-box（离线）');
+  assert.equal(translateDynamic('Plugins environment: Local'), '插件环境：Local');
+  assert.equal(translateDynamic('Switch to Local'), '切换至 Local');
+  assert.equal(translateDynamic('Found Cursor on this computer.'), '在此电脑上检测到 Cursor。');
+  assert.equal(translateDynamic('Version 2.41.1'), '版本 2.41.1');
 });
 
 test('settings store validates, persists atomically, and merges custom dictionary', () => {
@@ -855,6 +926,24 @@ test('DOM localizer translates UI, respects exclusions and aria-label, toggles E
     return { id, t };
   });
 
+  const excluded241Ids = [
+    'thinking-collapsible-content',
+    'automation-raw-args-text',
+    'automation-detail-error',
+    'live-browser-ime-preedit',
+    'permission-mcp-server-header',
+    'permission-tool-summary',
+    'markdown-table-modal-scroll'
+  ];
+  const excluded241Texts = excluded241Ids.map(id => {
+    const el = new MockElement('div');
+    el.setAttribute('data-testid', id);
+    const t = new MockText(id === 'permission-tool-summary' ? 'Copy' : 'Settings');
+    el.appendChild(t);
+    doc.body.appendChild(el);
+    return { id, t };
+  });
+
   const lockedModelItem = new MockElement('div');
   lockedModelItem.setAttribute('data-testid', 'model-selector-plan-locked-item');
   const lockedModelNameSpan = new MockElement('span');
@@ -975,6 +1064,9 @@ test('DOM localizer translates UI, respects exclusions and aria-label, toggles E
   }
   for (const { id, t } of excluded240Texts) {
     assert.equal(t.nodeValue, id === 'computer-subagent-label' ? 'Copy' : 'Settings', `2.40 excluded node untouched: ${id}`);
+  }
+  for (const { id, t } of excluded241Texts) {
+    assert.equal(t.nodeValue, id === 'permission-tool-summary' ? 'Copy' : 'Settings', `2.41 excluded node untouched: ${id}`);
   }
 
   // Floating pill mounted and toggles language + notifies host
@@ -1114,6 +1206,12 @@ test('buildInjectionScript serializes self-contained translateDynamic and runs i
   const invitedByLabel = new MockElement('span');
   const invitedByTxt = new MockText('Invited by @alice');
   invitedByLabel.appendChild(invitedByTxt);
+  const pluginEnvOfflineLabel = new MockElement('span');
+  const pluginEnvOfflineTxt = new MockText('Plugins environment: dev-box (Offline)');
+  pluginEnvOfflineLabel.appendChild(pluginEnvOfflineTxt);
+  const blockedOrgLabel = new MockElement('span');
+  const blockedOrgTxt = new MockText('GitHub blocked by organization policy');
+  blockedOrgLabel.appendChild(blockedOrgTxt);
   doc.body.appendChild(label);
   doc.body.appendChild(comboLabel);
   doc.body.appendChild(actionLabel);
@@ -1129,9 +1227,11 @@ test('buildInjectionScript serializes self-contained translateDynamic and runs i
   doc.body.appendChild(expandStatusLabel);
   doc.body.appendChild(teamAgentsLabel);
   doc.body.appendChild(invitedByLabel);
+  doc.body.appendChild(pluginEnvOfflineLabel);
+  doc.body.appendChild(blockedOrgLabel);
 
   const script = buildInjectionScript({
-    version: '1.6.2',
+    version: '1.6.3',
     language: 'zh-CN',
     floatingButton: false,
     pairs: BUILTIN_PAIRS,
@@ -1148,7 +1248,7 @@ test('buildInjectionScript serializes self-contained translateDynamic and runs i
     MutationObserver: MockMutationObserver,
     NodeFilter: { SHOW_ELEMENT: 1, SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2, FILTER_SKIP: 3 },
     __agyI18n: {
-      version: '1.6.2',
+      version: '1.6.3',
       dispose() {
         staleDisposed = true;
       }
@@ -1189,6 +1289,8 @@ test('buildInjectionScript serializes self-contained translateDynamic and runs i
   assert.equal(expandStatusTxt.nodeValue, '展开 5 条状态更新');
   assert.equal(teamAgentsTxt.nodeValue, '有 2 个新增团队智能体可用');
   assert.equal(invitedByTxt.nodeValue, '由 @alice 邀请');
+  assert.equal(pluginEnvOfflineTxt.nodeValue, '插件环境：dev-box（离线）');
+  assert.equal(blockedOrgTxt.nodeValue, 'GitHub 已被组织策略阻止');
   ctx.__agyI18n.dispose();
   assert.equal(splitPrefix.nodeValue, 'Thought for ');
   assert.equal(splitDur.nodeValue, '5s');
@@ -1203,6 +1305,8 @@ test('buildInjectionScript serializes self-contained translateDynamic and runs i
   assert.equal(expandStatusTxt.nodeValue, 'Expand 5 status updates');
   assert.equal(teamAgentsTxt.nodeValue, '2 new team agents available');
   assert.equal(invitedByTxt.nodeValue, 'Invited by @alice');
+  assert.equal(pluginEnvOfflineTxt.nodeValue, 'Plugins environment: dev-box (Offline)');
+  assert.equal(blockedOrgTxt.nodeValue, 'GitHub blocked by organization policy');
 });
 
 test('Web UI HTTP server handles auth, language toggle, validation, and dictionary reload', async () => {
@@ -1226,7 +1330,7 @@ test('Web UI HTTP server handles auth, language toggle, validation, and dictiona
     port: 0,
     allowEphemeral: true,
     token: 'secret-token',
-    version: '1.6.2',
+    version: '1.6.3',
     getStatus: buildSnapshot,
     onSetSettings: async patch => {
       if (patch.language && !['zh-CN', 'en'].includes(patch.language)) {
@@ -1437,6 +1541,7 @@ test('createDynamicTranslator builds independent self-contained translators', ()
   assert.equal(fn('Version 2.38.0'), '版本 2.38.0');
   assert.equal(fn('Version 2.39.0'), '版本 2.39.0');
   assert.equal(fn('Version 2.40.0'), '版本 2.40.0');
+  assert.equal(fn('Version 2.41.1'), '版本 2.41.1');
   assert.equal(fn('Expand 5 status updates'), '展开 5 条状态更新');
   assert.equal(fn('Running server.mjs'), '正在运行 server.mjs');
   assert.equal(fn('Explored 2 files, 1 search'), '已探索 2 个文件、1 次搜索');

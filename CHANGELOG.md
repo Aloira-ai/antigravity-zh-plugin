@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.6.3] - 2026-12-17
+
+### Added
+- **适配 Antigravity Desktop 2.41.0–2.41.1 新增 MIT 社区词条**：[lib/community-pairs.json](lib/community-pairs.json) 同步来自 `zhangsubo/antigravity-chinese-patch` `v3.0.12`（MIT，仅同步 MIT 上游词库，未搬运客户端内置闭源语言包）的 222 条精选静态词条（累计 2,104 条，`BUILTIN_PAIRS` 去重总计 **4,058 条**），涵盖插件环境切换与离线提示、组织策略阻止 MCP 提示、导入迁移设置、Markdown 表格展开/复制、文件上传限额与浏览器点选提问等。
+- **新增 26 条 2.41.0 动态句式规则（并泛化 `Invited by`）**：[lib/dictionary.mjs](lib/dictionary.mjs) 的 `createDynamicTranslator()` 新增文件/文件夹上传限制、插件环境状态、更新中断/取消提示、导入条目与近期会话计数、组织策略阻止提示、审阅评论计数与回到底部未读数等动态规则。
+
+### Fixed
+- **新增 7 个 2.41.1 防误伤 DOM 排除选择器**：[lib/i18n-client.js](lib/i18n-client.js) 补充 `thinking-collapsible-content`、`automation-raw-args-text`、`automation-detail-error`、`live-browser-ime-preedit`、`permission-mcp-server-header`、`permission-tool-summary`、`markdown-table-modal-scroll` 动态/用户输入区域保护。
+
 ## [1.6.2] - 2026-12-13
 
 ### Fixed
