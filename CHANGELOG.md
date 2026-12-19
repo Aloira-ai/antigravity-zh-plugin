@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.6.4] - 2026-12-19
+
+### Added
+- **适配 Antigravity Desktop 2.42.0 新界面词条与动态规则**：[lib/extra-pairs.json](lib/extra-pairs.json) 新增 24 条 2.42.0 词条（累计 1,058 条，`BUILTIN_PAIRS` 去重总计 **4,082 条**），涵盖新版设置分类 `Preferences`、元素拾取 `Add to chat`、插件自动/批量更新与审阅、Remote Control 设备配对、分支配置、自定义 MCP 服务器、原生音频听写与缩放重置等；[lib/dictionary.mjs](lib/dictionary.mjs) 的 `createDynamicTranslator()` 新增 MCP 添加后启动失败提示、自动化详情打开按钮以及 3 条 Computer Use 浏览器控制状态动态规则。
+
+### Fixed
+- **新增 11 个 2.42.0 防误伤 DOM 排除选择器**：[lib/i18n-client.js](lib/i18n-client.js) 补充 `rc-pairing-code`、`computer-subagent-thinking`、`computer-app-policy-path`、`computer-app-policy-signer`、`permission-upload-file-path`、`permission-upload-file-label`、`permission-tool-full-description`、`declared-permissions-arg-list`、`custom-mcp-server-url-readonly`、`configure-branches-folder-label`、`compact-media-caption` 动态值、路径、签名与思考内容保护。
+
 ## [1.6.3] - 2026-12-17
 
 ### Added

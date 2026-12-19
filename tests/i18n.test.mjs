@@ -379,6 +379,17 @@ test('dictionary integrity: pruned, deduplicated, and dynamic rules work', () =>
   assert.equal(map.get('Use Google Drive for large uploads'), '大文件上传请使用 Google Drive');
   assert.equal(map.get('Blocked by Organization Policy'), '已被组织策略阻止');
   assert.equal(map.get('Review hooks before installing'), '安装前审阅钩子（Hooks）');
+  assert.equal(map.get('Preferences'), '偏好设置');
+  assert.equal(map.get('Add to chat'), '添加到对话');
+  assert.equal(map.get('Needs review'), '需要审阅');
+  assert.equal(map.get('Update all'), '全部更新');
+  assert.equal(map.get('Plugin updates'), '插件更新');
+  assert.equal(map.get('Auto-update plugins'), '自动更新插件');
+  assert.equal(map.get('Pair a new device'), '配对新设备');
+  assert.equal(map.get('Configure branches'), '配置分支');
+  assert.equal(map.get('Add custom MCP server'), '添加自定义 MCP 服务器');
+  assert.equal(map.get('Native audio dictation'), '原生音频语音听写');
+  assert.equal(map.get('Reset zoom'), '重置缩放');
 
   assert.equal(translateDynamic('Your Plan: Ultra'), '当前套餐：Ultra');
   assert.equal(translateDynamic('Resets in 2h 30m'), '2 小时 30 分钟后重置');
@@ -588,6 +599,21 @@ test('dictionary integrity: pruned, deduplicated, and dynamic rules work', () =>
   assert.equal(translateDynamic('Switch to Local'), '切换至 Local');
   assert.equal(translateDynamic('Found Cursor on this computer.'), '在此电脑上检测到 Cursor。');
   assert.equal(translateDynamic('Version 2.41.1'), '版本 2.41.1');
+  assert.equal(translateDynamic('Added GitHub, but it failed to start'), '已添加 GitHub，但启动失败');
+  assert.equal(translateDynamic('Open Daily Sync automation details'), '打开 Daily Sync 自动化详情');
+  assert.equal(
+    translateDynamic("Chrome can't be controlled by Computer Use. Browser Use is disabled by your organization's administrator."),
+    '电脑操控无法控制 Chrome，浏览器控制已被组织管理员禁用。'
+  );
+  assert.equal(
+    translateDynamic("Web browsers can't be controlled by Computer Use. Browser Use isn't available to handle web pages right now."),
+    '电脑操控无法控制 Web browsers，浏览器控制当前不可用。'
+  );
+  assert.equal(
+    translateDynamic("Edge can't be controlled by Computer Use. Set up Browser Use in Browser Settings to handle web pages."),
+    '电脑操控无法控制 Edge，请在浏览器设置中配置浏览器控制以处理网页。'
+  );
+  assert.equal(translateDynamic('Version 2.42.0'), '版本 2.42.0');
 });
 
 test('settings store validates, persists atomically, and merges custom dictionary', () => {
@@ -944,6 +970,26 @@ test('DOM localizer translates UI, respects exclusions and aria-label, toggles E
     return { id, t };
   });
 
+  const excluded242Ids = [
+    'rc-pairing-code',
+    'computer-subagent-thinking',
+    'computer-app-policy-path',
+    'permission-upload-file-path',
+    'permission-tool-full-description',
+    'declared-permissions-arg-list',
+    'custom-mcp-server-url-readonly',
+    'configure-branches-folder-label',
+    'compact-media-caption'
+  ];
+  const excluded242Texts = excluded242Ids.map(id => {
+    const el = new MockElement('div');
+    el.setAttribute('data-testid', id);
+    const t = new MockText(id === 'permission-tool-full-description' ? 'Copy' : 'Settings');
+    el.appendChild(t);
+    doc.body.appendChild(el);
+    return { id, t };
+  });
+
   const lockedModelItem = new MockElement('div');
   lockedModelItem.setAttribute('data-testid', 'model-selector-plan-locked-item');
   const lockedModelNameSpan = new MockElement('span');
@@ -1067,6 +1113,9 @@ test('DOM localizer translates UI, respects exclusions and aria-label, toggles E
   }
   for (const { id, t } of excluded241Texts) {
     assert.equal(t.nodeValue, id === 'permission-tool-summary' ? 'Copy' : 'Settings', `2.41 excluded node untouched: ${id}`);
+  }
+  for (const { id, t } of excluded242Texts) {
+    assert.equal(t.nodeValue, id === 'permission-tool-full-description' ? 'Copy' : 'Settings', `2.42 excluded node untouched: ${id}`);
   }
 
   // Floating pill mounted and toggles language + notifies host
@@ -1212,6 +1261,9 @@ test('buildInjectionScript serializes self-contained translateDynamic and runs i
   const blockedOrgLabel = new MockElement('span');
   const blockedOrgTxt = new MockText('GitHub blocked by organization policy');
   blockedOrgLabel.appendChild(blockedOrgTxt);
+  const addedServerFailedLabel = new MockElement('span');
+  const addedServerFailedTxt = new MockText('Added GitHub, but it failed to start');
+  addedServerFailedLabel.appendChild(addedServerFailedTxt);
   doc.body.appendChild(label);
   doc.body.appendChild(comboLabel);
   doc.body.appendChild(actionLabel);
@@ -1229,9 +1281,10 @@ test('buildInjectionScript serializes self-contained translateDynamic and runs i
   doc.body.appendChild(invitedByLabel);
   doc.body.appendChild(pluginEnvOfflineLabel);
   doc.body.appendChild(blockedOrgLabel);
+  doc.body.appendChild(addedServerFailedLabel);
 
   const script = buildInjectionScript({
-    version: '1.6.3',
+    version: '1.6.4',
     language: 'zh-CN',
     floatingButton: false,
     pairs: BUILTIN_PAIRS,
@@ -1248,7 +1301,7 @@ test('buildInjectionScript serializes self-contained translateDynamic and runs i
     MutationObserver: MockMutationObserver,
     NodeFilter: { SHOW_ELEMENT: 1, SHOW_TEXT: 4, FILTER_ACCEPT: 1, FILTER_REJECT: 2, FILTER_SKIP: 3 },
     __agyI18n: {
-      version: '1.6.3',
+      version: '1.6.4',
       dispose() {
         staleDisposed = true;
       }
@@ -1291,6 +1344,7 @@ test('buildInjectionScript serializes self-contained translateDynamic and runs i
   assert.equal(invitedByTxt.nodeValue, '由 @alice 邀请');
   assert.equal(pluginEnvOfflineTxt.nodeValue, '插件环境：dev-box（离线）');
   assert.equal(blockedOrgTxt.nodeValue, 'GitHub 已被组织策略阻止');
+  assert.equal(addedServerFailedTxt.nodeValue, '已添加 GitHub，但启动失败');
   ctx.__agyI18n.dispose();
   assert.equal(splitPrefix.nodeValue, 'Thought for ');
   assert.equal(splitDur.nodeValue, '5s');
@@ -1307,6 +1361,7 @@ test('buildInjectionScript serializes self-contained translateDynamic and runs i
   assert.equal(invitedByTxt.nodeValue, 'Invited by @alice');
   assert.equal(pluginEnvOfflineTxt.nodeValue, 'Plugins environment: dev-box (Offline)');
   assert.equal(blockedOrgTxt.nodeValue, 'GitHub blocked by organization policy');
+  assert.equal(addedServerFailedTxt.nodeValue, 'Added GitHub, but it failed to start');
 });
 
 test('Web UI HTTP server handles auth, language toggle, validation, and dictionary reload', async () => {
@@ -1330,7 +1385,7 @@ test('Web UI HTTP server handles auth, language toggle, validation, and dictiona
     port: 0,
     allowEphemeral: true,
     token: 'secret-token',
-    version: '1.6.3',
+    version: '1.6.4',
     getStatus: buildSnapshot,
     onSetSettings: async patch => {
       if (patch.language && !['zh-CN', 'en'].includes(patch.language)) {
@@ -1542,6 +1597,7 @@ test('createDynamicTranslator builds independent self-contained translators', ()
   assert.equal(fn('Version 2.39.0'), '版本 2.39.0');
   assert.equal(fn('Version 2.40.0'), '版本 2.40.0');
   assert.equal(fn('Version 2.41.1'), '版本 2.41.1');
+  assert.equal(fn('Version 2.42.0'), '版本 2.42.0');
   assert.equal(fn('Expand 5 status updates'), '展开 5 条状态更新');
   assert.equal(fn('Running server.mjs'), '正在运行 server.mjs');
   assert.equal(fn('Explored 2 files, 1 search'), '已探索 2 个文件、1 次搜索');
