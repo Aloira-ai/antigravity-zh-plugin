@@ -1,5 +1,11 @@
 # Changelog
 
+## [Archived] - 2026-12-26
+
+### Notice
+- **项目圆满收官并归档**：Antigravity Desktop `2.43.0` / `2.43.1` 已官方原生支持多语言与简体中文界面（**Settings → Appearance → Language**），不再需要 `--remote-debugging-port=0` 与第三方 DOM 汉化插件。
+- `v1.6.4` 为本项目最后一个功能发布版本；推荐所有用户升级客户端并切换至官方简体中文，随后卸载本插件。感谢所有用户与 MIT 上游项目。
+
 ## [1.6.4] - 2026-12-19
 
 ### Added

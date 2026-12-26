@@ -5,6 +5,8 @@ description: Check Antigravity 界面汉化 (agy-zh) status, check for GitHub up
 
 # Antigravity 界面汉化 (`agy-zh`) 助手技能
 
+> **归档提示**：Antigravity Desktop `2.43.0` / `2.43.1` 起已官方原生支持简体中文界面（**Settings → Appearance → Language**），本项目已停更归档，`v1.6.4` 为最终功能版本。
+
 用于帮助用户快速检查 `agy-zh` 纯 DOM 界面汉化插件的运行状态、检查与更新最新版本、管理简体中文 / English 语言设置与自定义翻译词条，或配置 `--remote-debugging-port=0` 调试启动参数。
 
 ## 核心状态与文件位置
@@ -32,6 +34,7 @@ description: Check Antigravity 界面汉化 (agy-zh) status, check for GitHub up
 
 ### 2. 检查新版本与原地更新
 当用户询问是否有更新、检查新版本或请求升级插件时：
+0. **优先提示官方原生中文**：若检测到当前 Antigravity 客户端版本 `>= 2.43.0`，先告知用户官方已在 **Settings → Appearance → Language**（设置 → 外观 → 语言）原生支持简体中文，本项目已停更归档（最终版本 `v1.6.4`），可引导用户直接切换官方中文并卸载 `agy-zh`；仅在用户明确仍需留在旧版或使用本插件时继续以下更新步骤。
 1. 读取本地 `~/.gemini/config/plugins/agy-zh/plugin.json` 获取当前 `version`（若只检测到旧版 `agy-i18n/plugin.json`，同样记录版本号并提示可无缝迁移升级）。
 2. 请求 GitHub 最新 Release 元数据：
    - 优先查询 `https://api.github.com/repos/Aloira-ai/antigravity-zh-plugin/releases/latest`（提取 `tag_name`、`html_url`、`body`）；

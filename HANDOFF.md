@@ -1,5 +1,7 @@
 # Antigravity 界面汉化 (`agy-zh`) 项目交接文档
 
+> **项目状态：已归档（Archived）** — Antigravity Desktop `2.43.0` / `2.43.1` 已官方原生支持简体中文，`v1.6.4` 为最终版本，不再继续适配新客户端词条。
+>
 > 供新开会话的 Agent 快速恢复完整上下文。阅读本文件与 `README.md` 即可直接继续开发、补词条、测试与部署，无需回溯上一条会话历史。
 
 ---
@@ -26,7 +28,7 @@
 
 ## 2. 当前进度与本机环境
 
-- **插件版本**：`1.6.4`（`plugin.json` `name: "agy-zh"`、`displayName: "Antigravity 界面汉化"` / `package.json`）
+- **插件版本**：`1.6.4`（最终归档版；`plugin.json` `name: "agy-zh"`、`displayName: "Antigravity 界面汉化"` / `package.json`）
 - **源码工作区**：本地开发目录（GitHub 仓库为 `Aloira-ai/antigravity-zh-plugin`）
 - **已安装插件目录**：`~/.gemini/config/plugins/agy-zh`（Windows 为 `%USERPROFILE%\.gemini\config\plugins\agy-zh`）
 - **用户设置与自定义词典目录**：`~/.gemini/antigravity/plugin_data/agy-zh/`（Windows 为 `%USERPROFILE%\.gemini\antigravity\plugin_data\agy-zh\`；安装脚本会自动从旧版 `agy-i18n` 非破坏式迁移）

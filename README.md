@@ -1,5 +1,17 @@
 # Antigravity 界面汉化插件
 
+> [!IMPORTANT]
+> **项目已完成历史使命并正式归档（Archived）**
+>
+> **Antigravity Desktop `2.43.0` / `2.43.1`** 起已官方原生支持多语言与**简体中文**界面（覆盖主界面、菜单、按钮与设置项），不再需要 `--remote-debugging-port=0` 与第三方 DOM 汉化插件。本项目停止功能更新，最终功能版本为 **`v1.6.4`**。
+>
+> **迁移至官方原生中文只需三步：**
+> 1. 将 Antigravity 更新至 `2.43.1` 或更高版本；
+> 2. 打开客户端 **Settings → Appearance → Language**（设置 → 外观 → 语言），选择 **简体中文**（或跟随系统语言）；
+> 3. 参考下方「[卸载](#卸载)」章节移除本插件，并按需删掉此前为本插件添加的 `--remote-debugging-port=0` 启动参数（若单独创建过 `Antigravity (调试模式).lnk` 快捷方式也可直接删除）。
+>
+> 本仓库将继续保留，供旧版本（`2.0–2.42`）回溯或作为零依赖 Antigravity Sidecar 工程参考。感谢所有使用、反馈与上游开源致谢项目！
+
 一个轻量、透明、零第三方运行时依赖的 **Antigravity 2.0** 简体中文 / English 界面汉化插件（应用内展示名：**Antigravity 界面汉化**，内部 ID：`agy-zh`），内置 **4,000+** 条桌面端 UI 词条与动态句式规则，提供一键无重启中英切换。
 
 ## 为什么做这个插件
@@ -158,7 +170,7 @@ Antigravity 会先对比本地版本与 GitHub 最新 Release 并展示更新内
 
 ## 开源协议与致谢
 
-- 本项目基于 [MIT License](LICENSE) 开源，欢迎通过 Issue / PR 补充漏翻词条或修正译文（贡献词条前请参考 [GLOSSARY.md](GLOSSARY.md) 术语规范）。
+- 本项目基于 [MIT License](LICENSE) 开源，仓库现已归档留存（术语规范见 [GLOSSARY.md](GLOSSARY.md)）。
 - 内置界面翻译词典与纯 DOM 规则参考并致谢以下 MIT 开源项目：
   - [WhiteBr1ck/agy-powertools](https://github.com/WhiteBr1ck/agy-powertools)（`lib/native-i18n.js`, Copyright (c) 2026 WhiteBr1ck）
   - [zhangsubo/antigravity-chinese-patch](https://github.com/zhangsubo/antigravity-chinese-patch)（`locales/src/`, Copyright (c) 2026 TeacherXuAI）
